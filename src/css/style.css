@@ -179,6 +179,29 @@ header h1 {
   overflow-y: auto;
 }
 
+.page-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page.ghost {
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
 .card .content {
   font-size: 16px;
   line-height: 1.95;
@@ -405,7 +428,7 @@ header h1 {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 22px 12px;
+  padding: 0 22px 8px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -444,6 +467,7 @@ header h1 {
   gap: 12px;
   margin-bottom: 12px;
 }
+.group-head.only { margin-bottom: 0; }
 .group-title {
   font-size: 10px;
   letter-spacing: .24em;
@@ -534,7 +558,7 @@ header h1 {
   gap: 12px;
   width: calc(100% + 16px);
   margin: 0 -8px;
-  padding: 10px 8px;
+  padding: 9px 8px;
   background: none;
   border: 0;
   border-radius: 2px;
@@ -564,7 +588,6 @@ header h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 9px;
-  padding: 2px 0 4px;
 }
 .links .dot {
   color: var(--text2);

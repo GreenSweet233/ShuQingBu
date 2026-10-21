@@ -17,7 +17,7 @@
   }
 })();
 </script>
-<link rel="stylesheet" href="src/css/style.css?v=7">
+<link rel="stylesheet" href="src/css/style.css?v=9">
 </head>
 <body>
 
@@ -36,8 +36,12 @@
 <div class="main-area">
   <div class="card" id="cardView">
     <div class="empty-state" id="emptyState">点击下方「随机」开始阅读</div>
-    <div class="content" id="entryContent"></div>
-    <div class="meta" id="entryMeta"></div>
+    <div class="page-wrap" id="pageWrap">
+      <div class="page" id="entryPage">
+        <div class="content" id="entryContent"></div>
+        <div class="meta" id="entryMeta"></div>
+      </div>
+    </div>
   </div>
 
   <div id="listView"></div>
@@ -103,6 +107,11 @@
         <span class="menu-status" id="themeStatus">开启</span>
         <span class="toggle-switch" id="themeToggle"></span>
       </button>
+      <button class="menu-item" id="animItem">
+        <span class="menu-text">翻页动画</span>
+        <span class="menu-status" id="animStatus">开启</span>
+        <span class="toggle-switch" id="animToggle"></span>
+      </button>
       <button class="menu-item" id="keepPositionItem">
         <span class="menu-text">保持阅读位置</span>
         <span class="menu-status" id="keepPositionStatus">关闭</span>
@@ -111,15 +120,15 @@
     </section>
 
     <section class="group">
-      <div class="group-head">
+      <div class="group-head only">
         <span class="group-title">数据</span>
-      </div>
-      <div class="links">
-        <button class="link" id="exportItem">导出收集</button>
-        <span class="dot">·</span>
-        <button class="link" id="importItem">导入收集</button>
-        <span class="dot">·</span>
-        <button class="link" id="clearPositionItem">清除阅读位置</button>
+        <div class="links">
+          <button class="link" id="exportItem">导出收集</button>
+          <span class="dot">·</span>
+          <button class="link" id="importItem">导入收集</button>
+          <span class="dot">·</span>
+          <button class="link" id="clearPositionItem">清除阅读位置</button>
+        </div>
       </div>
     </section>
 
@@ -132,6 +141,6 @@
   </div>
 </div>
 
-<script src="src/js/app.js?v=7"></script>
+<script src="src/js/app.js?v=9"></script>
 </body>
 </html>

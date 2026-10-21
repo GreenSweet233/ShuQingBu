@@ -13,6 +13,7 @@ let favorites = new Set();
 let keepReadingPosition = false;
 let searchQuery = '';
 let catNames = [];
+let animEnabled = true;
 let db = null;
 
 const HTML_ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -120,6 +121,31 @@ function toggleTheme() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = isLight ? '#ffffff' : '#0d0d0d';
   updateThemeUI();
+}
+
+/* ================= 翻页动画开关 ================= */
+function initAnim() {
+  const saved = localStorage.getItem('shuqingbu-anim');
+  if (saved !== null) {
+    animEnabled = saved === 'true';
+  } else if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    animEnabled = false;
+  }
+  updateAnimUI();
+}
+
+function updateAnimUI() {
+  const t = $('animToggle');
+  const s = $('animStatus');
+  if (t) t.classList.toggle('active', animEnabled);
+  if (s) s.textContent = animEnabled ? '开启' : '关闭';
+}
+
+function toggleAnim() {
+  animEnabled = !animEnabled;
+  localStorage.setItem('shuqingbu-anim', animEnabled ? 'true' : 'false');
+  updateAnimUI();
+  showToast(animEnabled ? '已开启翻页动画' : '已关闭翻页动画');
 }
 
 /* ================= 筛选 ================= */
@@ -247,6 +273,8 @@ function syncSheet() {
   const favTg = $('favTg');
   if (favTg) favTg.classList.toggle('active', favFilter);
 
+  updateAnimUI();
+
   const viewTg = $('viewTg');
   if (viewTg) viewTg.classList.toggle('active', isListView);
 
@@ -326,12 +354,56 @@ function renderList() {
   if (active) active.scrollIntoView({ block: 'nearest' });
 }
 
-function navigateTo(index) {
+/* 翻页：带「翻书」动画，可在设置里关掉 */
+function step(delta) {
   if (!currentFiltered.length) return;
-  if (index < 0) index = currentFiltered.length - 1;
-  if (index >= currentFiltered.length) index = 0;
-  currentIndex = index;
-  render();
+  const next = (currentIndex + delta + currentFiltered.length) % currentFiltered.length;
+  const card = $('cardView');
+  if (animEnabled && !isListView && card.scrollTop < 8) {
+    flipTo(next, delta);
+  } else {
+    currentIndex = next;
+    render();
+    saveReadingPosition();
+  }
+}
+
+function flipTo(next, delta) {
+  const wrap = $('pageWrap');
+  const page = $('entryPage');
+  if (!wrap || !page) { currentIndex = next; render(); saveReadingPosition(); return; }
+
+  const ghost = page.cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.className = 'page ghost';
+  ghost.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  wrap.appendChild(ghost);
+
+  currentIndex = next;
+  renderEntry(currentFiltered[currentIndex]);
+  updateFavBtn();
+  syncSheet();
+  $('cardView').scrollTop = 0;
+
+  /* delta > 0（下一条）时旧页向左退场，新页从右侧进 */
+  const out = delta > 0 ? -1 : 1;
+  const D = 200;
+  const ease = 'cubic-bezier(.22,.75,.25,1)';
+
+  if (ghost.animate) {
+    ghost.animate([
+      { offset: 0, transform: 'perspective(900px) translateX(0) rotateY(0deg)', opacity: 1 },
+      { offset: .62, transform: 'perspective(900px) translateX(' + (out * 17) + '%) rotateY(' + (-out * 5) + 'deg)', opacity: 0 },
+      { offset: 1, transform: 'perspective(900px) translateX(' + (out * 26) + '%) rotateY(' + (-out * 7) + 'deg)', opacity: 0 }
+    ], { duration: D, easing: ease, fill: 'forwards' });
+
+    page.animate([
+      { offset: 0, transform: 'perspective(900px) translateX(' + (-out * 22) + '%) rotateY(' + (out * 6) + 'deg)', opacity: 0 },
+      { offset: 1, transform: 'perspective(900px) translateX(0) rotateY(0deg)', opacity: 1 }
+    ], { duration: D + 30, delay: 25, easing: ease, fill: 'backwards' });
+  }
+
+  setTimeout(() => ghost.remove(), D + 90);
   saveReadingPosition();
 }
 
@@ -433,8 +505,8 @@ function bindEvents() {
   $('doneBtn').onclick = closeSheet;
   $('mask').onclick = closeSheet;
 
-  $('prevBtn').onclick = () => navigateTo(currentIndex - 1);
-  $('nextBtn').onclick = () => navigateTo(currentIndex + 1);
+  $('prevBtn').onclick = () => step(-1);
+  $('nextBtn').onclick = () => step(1);
   $('randomBtn').onclick = randomEntry;
 
   $('favBtn').onclick = async () => {
@@ -454,6 +526,7 @@ function bindEvents() {
     saveReadingPosition();
   };
   $('themeItem').onclick = toggleTheme;
+  $('animItem').onclick = toggleAnim;
   $('keepPositionItem').onclick = toggleKeepPosition;
 
   document.querySelector('#segType [data-t="all"]').onclick = () => { excerptFilter = false; applyFilters(); saveReadingPosition(); };
@@ -526,10 +599,44 @@ function bindEvents() {
     saveReadingPosition();
   });
 
+  /* 手机端左右滑动：左滑上一条，右滑下一条 */
+  const card = $('cardView');
+  let sx = null, sy = null, axis = null;
+
+  card.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || isListView) return;
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    axis = null;
+  }, { passive: true });
+
+  card.addEventListener('touchmove', (e) => {
+    if (sx === null || axis) return;
+    const dx = e.touches[0].clientX - sx;
+    const dy = e.touches[0].clientY - sy;
+    if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) axis = 'x';
+    else if (Math.abs(dy) > 14) axis = 'y';
+  }, { passive: true });
+
+  function endTouch(e, cancelled) {
+    if (sx === null) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx;
+    const dy = t.clientY - sy;
+    const horizontal = axis === 'x';
+    sx = null; sy = null; axis = null;
+    if (cancelled || !horizontal) return;
+    if (Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    step(dx < 0 ? -1 : 1);
+  }
+
+  card.addEventListener('touchend', (e) => endTouch(e, false), { passive: true });
+  card.addEventListener('touchcancel', (e) => endTouch(e, true), { passive: true });
+
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
-    if (e.key === 'ArrowLeft') navigateTo(currentIndex - 1);
-    if (e.key === 'ArrowRight') navigateTo(currentIndex + 1);
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
     if (e.key === ' ') { e.preventDefault(); randomEntry(); }
     if (e.key === 'f' || e.key === 'F') $('favBtn').click();
     if (e.key === '/') { e.preventDefault(); input.focus(); }
@@ -552,6 +659,7 @@ async function init() {
     }
 
     initKeepPosition();
+    initAnim();
     buildCatGrid();
 
     /* 从分类页返回 */

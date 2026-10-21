@@ -1,4 +1,4 @@
-const CACHE = 'shuqingbu-v7';
+const CACHE = 'shuqingbu-v9';
 const DATA_CACHE = 'shuqingbu-data-v2';
 const CORE = [
   'index.html',
@@ -6,9 +6,9 @@ const CORE = [
   'manifest.json',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
-  'src/css/style.css?v=7',
+  'src/css/style.css?v=9',
   'src/css/categories.css?v=5',
-  'src/js/app.js?v=7',
+  'src/js/app.js?v=9',
   'src/js/categories.js?v=5'
 ];
 
