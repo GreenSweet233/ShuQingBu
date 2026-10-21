@@ -1,320 +1,182 @@
 :root {
-  --bg: #1a1a2e;
-  --surface: #16213e;
-  --text: #e8e8e8;
-  --text2: #a0a0b0;
-  --accent: #e94560;
-  --gold: #f0c040;
-  --radius: 18px;
-  
-  /* Bookmark card themes (dark) */
-  --c1-bg: #2a2420;
-  --c1-border: #4a4440;
-  --c1-ribbon: #c49a6c;
-  --c2-bg: #20242a;
-  --c2-border: #40444a;
-  --c2-ribbon: #6c8ca4;
-  --c3-bg: #2a2024;
-  --c3-border: #4a4044;
-  --c3-ribbon: #a46c7c;
-  --c4-bg: #202a24;
-  --c4-border: #404a44;
-  --c4-ribbon: #6ca47c;
-  --c5-bg: #24202a;
-  --c5-border: #44404a;
-  --c5-ribbon: #8c6ca4;
-  --c6-bg: #2a2620;
-  --c6-border: #4a4640;
-  --c6-ribbon: #a48c6c;
-  --c7-bg: #20262a;
-  --c7-border: #40464a;
-  --c7-ribbon: #6c8ca4;
-  --c8-bg: #2a2220;
-  --c8-border: #4a4240;
-  --c8-ribbon: #a47c6c;
+  --bg: #0d0d0d;
+  --surface: #141414;
+  --surface2: #1c1c1c;
+  --text: #ededed;
+  --text2: #8a8a8a;
+  --line: #272727;
+  --radius: 2px;
 }
 .light {
-  --bg: #f5f0eb;
-  --surface: #fff8f0;
-  --text: #2c2c2c;
-  --text2: #888;
-  --accent: #c0392b;
-  --gold: #b8860b;
-  
-  /* Bookmark card themes (light) */
-  --c1-bg: #f5ede3;
-  --c1-border: #e8ddd0;
-  --c1-ribbon: #c49a6c;
-  --c2-bg: #e8eef5;
-  --c2-border: #d0dce8;
-  --c2-ribbon: #6c8ca4;
-  --c3-bg: #f5e8ee;
-  --c3-border: #e8d0dc;
-  --c3-ribbon: #a46c7c;
-  --c4-bg: #e8f5ee;
-  --c4-border: #d0e8d8;
-  --c4-ribbon: #6ca47c;
-  --c5-bg: #eee8f5;
-  --c5-border: #dcd0e8;
-  --c5-ribbon: #8c6ca4;
-  --c6-bg: #f5f0e3;
-  --c6-border: #e8e0d0;
-  --c6-ribbon: #a48c6c;
-  --c7-bg: #e8f0f5;
-  --c7-border: #d0dce8;
-  --c7-ribbon: #6c8ca4;
-  --c8-bg: #f5ece8;
-  --c8-border: #e8d8d0;
-  --c8-ribbon: #a47c6c;
+  --bg: #ffffff;
+  --surface: #fafafa;
+  --surface2: #f0f0f0;
+  --text: #111111;
+  --text2: #787878;
+  --line: #dedede;
 }
-* { margin:0; padding:0; box-sizing:border-box; }
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
 html, body {
   height: 100%;
-  min-height: 100vh;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: "SimSun", "宋体", "Noto Serif SC", "STSong", serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+body { display: flex; flex-direction: column; }
+
+button:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
 
 /* ===== Header ===== */
 header {
-  padding: 16px 20px;
+  flex: 0 0 auto;
+  padding: 22px 20px 12px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   background: var(--bg);
 }
+
 .back-btn {
-  padding: 8px 16px;
-  background: transparent;
-  border: 1px solid var(--text2);
-  border-radius: 8px;
-  color: var(--text);
-  font-size: 14px;
+  padding: 3px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text2);
+  font-size: 12px;
+  letter-spacing: .1em;
   cursor: pointer;
-  transition: all .25s;
-  opacity: .7;
+  transition: color .2s, border-color .2s;
 }
 .back-btn:hover {
-  opacity: 1;
-  border-color: var(--accent);
+  color: var(--text);
+  border-bottom-color: var(--text);
 }
+
 header h1 {
-  font-size: 20px;
-  font-weight: 700;
-  background: linear-gradient(135deg, var(--accent), var(--gold));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: .3em;
+  color: var(--text);
 }
 
 /* ===== Main Area ===== */
 .main-area {
-  height: calc(100vh - 64px);
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
   overflow: hidden;
   padding: 0 20px;
 }
 
-/* ===== Bookmark Card Grid (Horizontal Scroll) ===== */
+/* ===== Card Grid (Horizontal Scroll) ===== */
 .card-grid {
   display: flex;
   flex-direction: row;
   gap: 14px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 28px 4px 28px;
+  padding: 10px 2px 24px;
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
-  /* Hide scrollbar but keep functionality */
   scrollbar-width: none;
-  scrollbar-color: var(--text2) transparent;
 }
-.card-grid::-webkit-scrollbar {
-  display: none;
-}
+.card-grid::-webkit-scrollbar { display: none; }
 
-/* ===== Bookmark Card ===== */
+/* ===== Card ===== */
 .bookmark-card {
   position: relative;
   flex: 0 0 auto;
-  width: 170px;
+  width: 168px;
   height: 220px;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 10px;
   overflow: hidden;
   user-select: none;
   scroll-snap-align: start;
-  /* Subtle paper texture overlay */
-  background-blend-mode: overlay;
+  transition: border-color .25s, background .25s, transform .3s, opacity .25s;
 }
-/* Ribbon accent at top */
-.bookmark-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  border-radius: var(--radius) var(--radius) 0 0;
-  transition: height .3s ease;
-}
-/* Noise texture overlay */
-.bookmark-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius);
-  background-image: 
-    repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 3px,
-      rgba(128,128,128,.03) 3px,
-      rgba(128,128,128,.03) 4px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      transparent,
-      transparent 3px,
-      rgba(128,128,128,.02) 3px,
-      rgba(128,128,128,.02) 4px
-    );
-  pointer-events: none;
-  z-index: 1;
-}
-/* Card content above the texture overlay */
-.bookmark-card > * {
-  position: relative;
-  z-index: 2;
-}
+.bookmark-card::before,
+.bookmark-card::after { display: none; }
 
-/* ===== Desktop Hover Fan Effect ===== */
 @media (hover: hover) {
-  .bookmark-card {
-    transition: transform .35s cubic-bezier(.4,0,.2,1), opacity .3s ease, box-shadow .35s ease;
-  }
   .card-grid:hover .bookmark-card:not(:hover) {
-    transform: scale(.88);
     opacity: .55;
-    box-shadow: none;
   }
   .bookmark-card:hover {
-    transform: scale(1.12);
-    z-index: 10;
-    box-shadow: 0 16px 40px rgba(0,0,0,.3);
-  }
-  .bookmark-card.all-card:hover {
-    transform: scale(1.12);
-    box-shadow: 0 16px 40px rgba(233,69,96,.25);
+    border-color: var(--text);
+    background: var(--surface);
   }
 }
 
-/* Mobile/Default tap feedback */
-.bookmark-card:active {
-  transform: scale(.96);
-}
+.bookmark-card:active { opacity: .7; }
 
-/* Card theme border */
-.bookmark-card {
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
-  color: var(--text);
-}
-.bookmark-card::before {
-  background: var(--card-ribbon);
-}
-/* Theme cycling */
-.theme-1 { --card-bg: var(--c1-bg); --card-border: var(--c1-border); --card-ribbon: var(--c1-ribbon); }
-.theme-2 { --card-bg: var(--c2-bg); --card-border: var(--c2-border); --card-ribbon: var(--c2-ribbon); }
-.theme-3 { --card-bg: var(--c3-bg); --card-border: var(--c3-border); --card-ribbon: var(--c3-ribbon); }
-.theme-4 { --card-bg: var(--c4-bg); --card-border: var(--c4-border); --card-ribbon: var(--c4-ribbon); }
-.theme-5 { --card-bg: var(--c5-bg); --card-border: var(--c5-border); --card-ribbon: var(--c5-ribbon); }
-.theme-6 { --card-bg: var(--c6-bg); --card-border: var(--c6-border); --card-ribbon: var(--c6-ribbon); }
-.theme-7 { --card-bg: var(--c7-bg); --card-border: var(--c7-border); --card-ribbon: var(--c7-ribbon); }
-.theme-8 { --card-bg: var(--c8-bg); --card-border: var(--c8-border); --card-ribbon: var(--c8-ribbon); }
-
-/* Card text styling */
 .card-cat-name {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 400;
   text-align: center;
-  line-height: 1.4;
+  line-height: 1.65;
+  letter-spacing: .04em;
   padding: 0 14px;
   color: var(--text);
 }
+
 .card-cat-count {
-  font-size: 12px;
-  opacity: .6;
+  font-size: 11px;
+  opacity: .55;
   color: var(--text2);
-  letter-spacing: .5px;
-}
-/* Decorative line below count */
-.card-decoration {
-  margin-top: 4px;
-  width: 30px;
-  height: 1px;
-  background: var(--card-ribbon);
-  opacity: .4;
-  border-radius: 1px;
+  letter-spacing: .1em;
 }
 
-/* ===== All-card special ===== */
-.bookmark-card.all-card {
-  border-color: var(--accent);
-  border-width: 1.5px;
-  background: var(--surface);
-  color: var(--text);
+.card-decoration {
+  width: 24px;
+  height: 1px;
+  background: var(--text2);
+  opacity: .4;
 }
-.bookmark-card.all-card::before {
-  background: linear-gradient(90deg, var(--accent), var(--gold));
+
+/* ===== All-card ===== */
+.bookmark-card.all-card {
+  border-color: var(--text);
+  background: transparent;
 }
 .bookmark-card.all-card .card-cat-name {
-  font-size: 20px;
-}
-.bookmark-card.all-card:hover {
-  border-color: var(--accent);
-  box-shadow: 0 12px 32px rgba(233,69,96,.18);
+  font-size: 18px;
+  letter-spacing: .1em;
 }
 
 /* ===== Responsive ===== */
 @media (max-width: 480px) {
-  header { padding: 12px 14px; }
-  header h1 { font-size: 18px; }
-  .main-area { padding: 12px 14px 24px; gap: 22px; }
-  .card-grid { gap: 10px; padding: 6px 2px 12px; }
-  .bookmark-card {
-    width: 150px;
-    height: 190px;
-  }
+  header { padding: 18px 14px 8px; gap: 14px; }
+  header h1 { font-size: 12px; }
+  .main-area { padding: 0 14px; }
+  .card-grid { gap: 10px; padding: 6px 2px 18px; }
+  .bookmark-card { width: 146px; height: 190px; }
   .card-cat-name { font-size: 14px; }
-  .bookmark-card.all-card .card-cat-name { font-size: 17px; }
+  .bookmark-card.all-card .card-cat-name { font-size: 16px; }
 }
 @media (max-width: 360px) {
-  .card-grid { gap: 8px; padding: 4px 2px 10px; }
-  .bookmark-card {
-    width: 135px;
-    height: 170px;
-  }
+  .card-grid { gap: 8px; }
+  .bookmark-card { width: 132px; height: 172px; }
   .card-cat-name { font-size: 13px; }
 }
 @media (min-width: 768px) {
-  .bookmark-card {
-    width: 185px;
-    height: 240px;
-  }
+  .bookmark-card { width: 184px; height: 240px; }
   .card-grid { gap: 18px; }
 }
 @media (min-width: 1024px) {
-  .card-grid { gap: 22px; }
-  .bookmark-card {
-    width: 200px;
-    height: 260px;
-  }
+  .card-grid { gap: 20px; }
+  .bookmark-card { width: 196px; height: 256px; }
 }

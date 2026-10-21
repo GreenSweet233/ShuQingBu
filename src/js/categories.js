@@ -7,7 +7,7 @@ async function loadCounts() {
   try {
     const res = await fetch(ENTRIES_URL);
     const data = await res.json();
-    const entries = data.entries || data;
+    const entries = Array.isArray(data) ? data : (data.entries || []);
     const counts = {};
     entries.forEach(e => {
       if (e.categories && Array.isArray(e.categories)) {
@@ -16,17 +16,17 @@ async function loadCounts() {
         });
       }
     });
-    return counts;
+    return { counts, total: entries.length };
   } catch (e) {
     console.warn('无法加载条目数量:', e);
-    return {};
+    return { counts: {}, total: 0 };
   }
 }
 
 /**
  * Convert cat-item elements into bookmark-style cards with theme colors
  */
-function transformCards(counts) {
+function transformCards({ counts, total }) {
   const items = document.querySelectorAll('.cat-item');
   items.forEach((item, i) => {
     item.classList.add('bookmark-card');
@@ -42,8 +42,6 @@ function transformCards(counts) {
     const cat = item.dataset.cat;
     let countText = '';
     if (cat === '' && item.classList.contains('all-cat')) {
-      // 全部 — sum all
-      const total = Object.values(counts).reduce((a, b) => a + b, 0);
       countText = total + ' 条';
     } else if (counts[cat] !== undefined) {
       countText = counts[cat] + ' 条';
@@ -73,8 +71,8 @@ function transformCards(counts) {
 }
 
 async function init() {
-  const counts = await loadCounts();
-  transformCards(counts);
+  const data = await loadCounts();
+  transformCards(data);
   
   // Mouse wheel → smooth horizontal scroll (native smooth scroll)
   document.querySelectorAll('.card-grid').forEach(grid => {

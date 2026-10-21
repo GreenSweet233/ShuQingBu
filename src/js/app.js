@@ -1,48 +1,49 @@
 const DB_NAME = 'shuqingbu';
 const DB_VER = 1;
+
 let entries = [];
-let currentIndex = -1;
+let currentIndex = 0;
 let currentFiltered = [];
 let currentCategory = '';
 let favFilter = false;
 let excerptFilter = false;
 let isListView = false;
+let autoListed = false;
 let favorites = new Set();
 let keepReadingPosition = false;
+let searchQuery = '';
+let catNames = [];
+let db = null;
 
-// Star SVG icons
-const STAR_OUTLINE = '<svg class="icon-star"><use href="assets/icons.svg#star-outline"></use></svg>';
-const STAR_FILLED = '<svg class="icon-star"><use href="assets/icons.svg#star-filled"></use></svg>';
+const HTML_ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => HTML_ESCAPE_MAP[c]);
+}
 
-// --- Init IndexedDB ---
+function $(id) { return document.getElementById(id); }
+
+/* ================= IndexedDB ================= */
 function openDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VER);
     req.onupgradeneeded = (e) => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains('favorites')) {
-        db.createObjectStore('favorites', { keyPath: 'id' });
-      }
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('favorites')) d.createObjectStore('favorites', { keyPath: 'id' });
     };
     req.onsuccess = (e) => resolve(e.target.result);
     req.onerror = () => reject(req.error);
   });
 }
 
-async function loadFavorites(db) {
+function loadFavorites() {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction('favorites', 'readonly');
-    const store = tx.objectStore('favorites');
-    const req = store.getAll();
-    req.onsuccess = () => {
-      favorites = new Set(req.result.map(r => r.id));
-      resolve();
-    };
+    const req = db.transaction('favorites', 'readonly').objectStore('favorites').getAll();
+    req.onsuccess = () => { favorites = new Set(req.result.map(r => r.id)); resolve(); };
     req.onerror = () => reject(req.error);
   });
 }
 
-async function toggleFavorite(db, id) {
+function toggleFavorite(id) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction('favorites', 'readwrite');
     const store = tx.objectStore('favorites');
@@ -58,28 +59,23 @@ async function toggleFavorite(db, id) {
   });
 }
 
-// --- Reading Position ---
+/* ================= 阅读位置 ================= */
 function saveReadingPosition() {
   if (!keepReadingPosition) return;
-  const position = {
-    entryId: currentFiltered[currentIndex]?.id || null,
+  const entry = currentFiltered[currentIndex];
+  localStorage.setItem('shuqingbu-position', JSON.stringify({
+    entryId: entry ? entry.id : null,
     category: currentCategory,
     view: isListView ? 'list' : 'card',
-    favFilter: favFilter,
-    excerptFilter: excerptFilter,
+    favFilter,
+    excerptFilter,
     timestamp: Date.now()
-  };
-  localStorage.setItem('shuqingbu-position', JSON.stringify(position));
+  }));
 }
 
 function loadReadingPosition() {
-  const saved = localStorage.getItem('shuqingbu-position');
-  if (!saved) return null;
-  try {
-    return JSON.parse(saved);
-  } catch {
-    return null;
-  }
+  try { return JSON.parse(localStorage.getItem('shuqingbu-position') || 'null'); }
+  catch { return null; }
 }
 
 function toggleKeepPosition() {
@@ -90,365 +86,301 @@ function toggleKeepPosition() {
 }
 
 function updateKeepPositionUI() {
-  const toggle = document.getElementById('keepPositionToggle');
-  const status = document.getElementById('keepPositionStatus');
-  if (toggle) {
-    toggle.classList.toggle('active', keepReadingPosition);
-  }
-  if (status) {
-    status.textContent = keepReadingPosition ? '开启' : '关闭';
-  }
+  const toggle = $('keepPositionToggle');
+  const status = $('keepPositionStatus');
+  if (toggle) toggle.classList.toggle('active', keepReadingPosition);
+  if (status) status.textContent = keepReadingPosition ? '开启' : '关闭';
 }
 
 function initKeepPosition() {
-  const saved = localStorage.getItem('shuqingbu-keep-position');
-  keepReadingPosition = saved !== 'false';
+  keepReadingPosition = localStorage.getItem('shuqingbu-keep-position') !== 'false';
   updateKeepPositionUI();
 }
 
-// --- Theme ---
+/* ================= 主题 ================= */
 function initTheme() {
-  const saved = localStorage.getItem('theme');
-  const isLight = saved === 'light';
-  if (isLight) {
-    document.documentElement.classList.add('light');
-    document.querySelector('meta[name="theme-color"]').content = '#f5f0eb';
-  } else {
-    document.querySelector('meta[name="theme-color"]').content = '#1a1a2e';
-  }
+  const isLight = localStorage.getItem('theme') === 'light';
+  document.documentElement.classList.toggle('light', isLight);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = isLight ? '#ffffff' : '#0d0d0d';
   updateThemeUI();
 }
 
 function updateThemeUI() {
   const isLight = document.documentElement.classList.contains('light');
-  const toggle = document.getElementById('themeToggle');
-  const status = document.getElementById('themeStatus');
-  if (toggle) {
-    toggle.classList.toggle('active', !isLight);
-  }
-  if (status) {
-    status.textContent = isLight ? '关闭' : '开启';
-  }
+  const toggle = $('themeToggle');
+  const status = $('themeStatus');
+  if (toggle) toggle.classList.toggle('active', !isLight);
+  if (status) status.textContent = isLight ? '关闭' : '开启';
 }
 
 function toggleTheme() {
-  document.documentElement.classList.toggle('light');
-  const isLight = document.documentElement.classList.contains('light');
+  const isLight = document.documentElement.classList.toggle('light');
   localStorage.setItem('theme', isLight ? 'light' : 'dark');
-  document.querySelector('meta[name="theme-color"]').content = isLight ? '#f5f0eb' : '#1a1a2e';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = isLight ? '#ffffff' : '#0d0d0d';
   updateThemeUI();
 }
 
-// --- Load Data ---
-async function init() {
-  try {
-    // 先加载数据，确保页面能显示
-    const resp = await fetch('data/entries.json');
-    entries = await resp.json();
-
-    initKeepPosition();
-    renderCategories();
-    
-    // 检查是否从分类页面返回
-    let fromCategories = false;
-    try {
-      const selectedCat = localStorage.getItem('selected-category');
-      if (selectedCat !== null) {
-        fromCategories = true;
-        localStorage.removeItem('selected-category');
-        if (selectedCat && entries.some(e => e.categories.includes(selectedCat))) {
-          currentCategory = selectedCat;
-        } else {
-          currentCategory = '';
-        }
-        document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-        const targetBtn = document.querySelector(`.cat-btn[data-cat="${currentCategory}"]`) || document.querySelector('.cat-btn[data-cat=""]');
-        if (targetBtn) targetBtn.classList.add('active');
-      }
-    } catch (e) {
-      console.warn('分类选择处理失败:', e);
-      currentCategory = '';
-    }
-    
-    applyFilters();
-    
-    const position = loadReadingPosition();
-    if (keepReadingPosition && position && position.entryId) {
-      // 如果刚从分类页面返回，保留分类选择，不覆盖为旧位置分类
-      if (fromCategories) {
-        // 用户主动选了分类，保持当前分类，只恢复具体条目
-        const idx = currentFiltered.findIndex(e => e.id === position.entryId);
-        if (idx >= 0) {
-          currentIndex = idx;
-          renderEntry(currentFiltered[idx]);
-        } else {
-          randomEntry();
-        }
-        if (position.view === 'list') {
-          isListView = true;
-          document.getElementById('viewToggleBtn').innerHTML = '<img src="assets/icons/view-list.svg" class="icon-view">';
-          renderList();
-        } else {
-          isListView = false;
-          document.getElementById('viewToggleBtn').innerHTML = '<img src="assets/icons/view-list.svg" class="icon-view">';
-          showCardView();
-        }
-        // 恢复筛选状态
-        if (position.favFilter !== undefined) {
-          favFilter = position.favFilter;
-          document.getElementById('favFilterBtn').classList.toggle('active', favFilter);
-          applyFilters();
-        }
-        if (position.excerptFilter !== undefined) {
-          excerptFilter = position.excerptFilter;
-          document.getElementById('excerptFilterBtn').classList.toggle('active', excerptFilter);
-          applyFilters();
-        }
-      } else {
-        restorePosition(position);
-      }
-    } else {
-      randomEntry();
-    }
-    
-    initTheme();
-    
-    // 终极兜底：如果什么都没有渲染出来，强行显示一条
-    if (currentFiltered.length > 0 && !document.getElementById('entryContent').textContent.trim()) {
-      console.warn('终极兜底：强制显示一条内容');
-      randomEntry();
-    }
-    
-    // 清理 URL 中的缓存破坏参数
-    if (window.location.search.includes('_=')) {
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-    
-    // IndexedDB 在某些移动端浏览器可能有问题，放在最后初始化
-    try {
-      const db = await openDB();
-      await loadFavorites(db);
-      bindEvents(db);
-    } catch (dbError) {
-      console.warn('IndexedDB 初始化失败，收藏功能可能受限:', dbError);
-      bindEvents(null);
-    }
-  } catch (error) {
-    console.error('初始化失败:', error);
-    showToast('加载失败，请刷新重试');
-  }
+/* ================= 筛选 ================= */
+function hasFilters() {
+  return !!(currentCategory || favFilter || excerptFilter || searchQuery.trim());
 }
 
-function restorePosition(position) {
-  if (position.category !== undefined) {
-    currentCategory = position.category;
-    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-    const catBtn = document.querySelector(`.cat-btn[data-cat="${position.category}"]`);
-    if (catBtn) {
-      catBtn.classList.add('active');
-    } else {
-      const allBtn = document.querySelector('.cat-btn[data-cat=""]');
-      if (allBtn) allBtn.classList.add('active');
-      currentCategory = '';
-    }
-  }
-  
-  if (position.favFilter !== undefined) {
-    favFilter = position.favFilter;
-    const btn = document.getElementById('favFilterBtn');
-    if (favFilter) btn.classList.add('active');
-    else btn.classList.remove('active');
-  }
-  
-  if (position.excerptFilter !== undefined) {
-    excerptFilter = position.excerptFilter;
-    const btn = document.getElementById('excerptFilterBtn');
-    if (excerptFilter) btn.classList.add('active');
-    else btn.classList.remove('active');
-  }
-  
+function computeFiltered() {
+  const q = searchQuery.trim().toLowerCase();
+  currentFiltered = entries.filter(e => {
+    if (currentCategory && !e.categories.includes(currentCategory)) return false;
+    if (favFilter && !favorites.has(e.id)) return false;
+    if (excerptFilter && !e.is_excerpt) return false;
+    if (q && !e.content.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function applyFilters() {
+  computeFiltered();
+  currentIndex = 0;
+  render();
+  renderCond();
+}
+
+function clearFilters() {
+  currentCategory = '';
+  favFilter = false;
+  excerptFilter = false;
+  searchQuery = '';
+  autoListed = false;
+  const input = $('searchInput');
+  if (input) input.value = '';
   applyFilters();
-  
-  if (position.entryId) {
-    const idx = currentFiltered.findIndex(e => e.id === position.entryId);
-    if (idx >= 0) {
-      currentIndex = idx;
-      renderEntry(currentFiltered[idx]);
-    } else {
-      randomEntry();
-    }
-  } else {
-    randomEntry();
-  }
-  
-  if (position.view === 'list') {
-    isListView = true;
-    document.getElementById('viewToggleBtn').innerHTML = '<img src="assets/icons/view-list.svg" class="icon-view">';
+}
+
+function renderCond() {
+  const cond = $('cond');
+  if (!cond) return;
+  cond.innerHTML = '';
+
+  const active = hasFilters();
+  cond.hidden = !active;
+  if (!active) return;
+
+  const add = (label, onClear) => {
+    const b = document.createElement('button');
+    b.className = 'cond-chip';
+    b.innerHTML = '<span>' + escHtml(label) + '</span><span class="x">×</span>';
+    b.onclick = onClear;
+    cond.appendChild(b);
+  };
+
+  if (currentCategory) add(currentCategory, () => { currentCategory = ''; applyFilters(); });
+  if (favFilter) add('只看收集', () => { favFilter = false; applyFilters(); });
+  if (excerptFilter) add('只看摘录', () => { excerptFilter = false; applyFilters(); });
+  if (searchQuery.trim()) add('“' + searchQuery.trim() + '”', () => {
+    searchQuery = '';
+    autoListed = false;
+    $('searchInput').value = '';
+    if (isListView) { isListView = false; }
+    applyFilters();
+  });
+
+  const cnt = document.createElement('span');
+  cnt.className = 'cnt';
+  cnt.textContent = currentFiltered.length + ' / ' + entries.length;
+  cond.appendChild(cnt);
+
+  const clr = document.createElement('button');
+  clr.className = 'clear';
+  clr.textContent = '清空';
+  clr.onclick = clearFilters;
+  cond.appendChild(clr);
+}
+
+function buildCatGrid() {
+  const grid = $('catGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  const all = document.createElement('button');
+  all.className = 'cat-cell';
+  all.dataset.cat = '';
+  all.innerHTML = '<span>全部</span><span class="n">' + entries.length + '</span>';
+  all.onclick = () => { currentCategory = ''; applyFilters(); };
+  grid.appendChild(all);
+
+  const names = Array.from(new Set(entries.flatMap(e => e.categories)))
+    .sort((a, b) => {
+      const ca = entries.filter(e => e.categories.includes(a)).length;
+      const cb = entries.filter(e => e.categories.includes(b)).length;
+      return cb - ca;
+    });
+  catNames = names;
+
+  names.forEach(c => {
+    const n = entries.filter(e => e.categories.includes(c)).length;
+    const b = document.createElement('button');
+    b.className = 'cat-cell';
+    b.dataset.cat = c;
+    b.innerHTML = '<span>' + escHtml(c) + '</span><span class="n">' + n + '</span>';
+    b.onclick = () => { currentCategory = c; applyFilters(); saveReadingPosition(); };
+    grid.appendChild(b);
+  });
+
+  grid.classList.add('collapsed');
+  const more = $('moreCats');
+  if (more) more.textContent = '展开全部 ' + names.length + ' 个分类';
+}
+
+function syncSheet() {
+  const filterBtn = $('filterBtn');
+  if (filterBtn) filterBtn.classList.toggle('on', hasFilters());
+
+  document.querySelectorAll('#catGrid .cat-cell').forEach(b => {
+    b.classList.toggle('on', (b.dataset.cat || '') === currentCategory);
+  });
+
+  const segAll = document.querySelector('#segType [data-t="all"]');
+  const segExc = document.querySelector('#segType [data-t="exc"]');
+  if (segAll) segAll.classList.toggle('on', !excerptFilter);
+  if (segExc) segExc.classList.toggle('on', excerptFilter);
+
+  const favTg = $('favTg');
+  if (favTg) favTg.classList.toggle('active', favFilter);
+
+  const viewTg = $('viewTg');
+  if (viewTg) viewTg.classList.toggle('active', isListView);
+
+  const sheetCount = $('sheetCount');
+  if (sheetCount) sheetCount.textContent = currentFiltered.length + ' / ' + entries.length;
+}
+
+/* ================= 渲染 ================= */
+function render() {
+  const card = $('cardView');
+  const list = $('listView');
+
+  if (isListView) {
+    card.style.display = 'none';
+    list.style.display = 'flex';
     renderList();
   } else {
-    isListView = false;
-    document.getElementById('viewToggleBtn').innerHTML = '<img src="assets/icons/view-list.svg" class="icon-view">';
-    showCardView();
-  }
-}
-
-// --- Category rendering ---
-function getAllCategoryNames() {
-  const set = new Set();
-  entries.forEach(e => e.categories.forEach(c => set.add(c)));
-  const sorted = Array.from(set).sort((a,b) => {
-    const countA = entries.filter(e => e.categories.includes(a)).length;
-    const countB = entries.filter(e => e.categories.includes(b)).length;
-    return countB - countA;
-  });
-  return sorted;
-}
-
-function renderCategories() {
-  const cats = getAllCategoryNames();
-  const bar = document.getElementById('categoryBar');
-  bar.innerHTML = `<button class="cat-btn${currentCategory === '' ? ' active' : ''}" data-cat="">全部</button>`;
-  cats.forEach(c => {
-    const count = entries.filter(e => e.categories.includes(c)).length;
-    const btn = document.createElement('button');
-    btn.className = `cat-btn${currentCategory === c ? ' active' : ''}`;
-    btn.dataset.cat = c;
-    btn.innerHTML = `${c} <span class="cat-count">${count}</span>`;
-    bar.appendChild(btn);
-  });
-}
-
-// --- Filtering ---
-function applyFilters() {
-  let filtered = entries;
-
-  if (currentCategory) {
-    filtered = filtered.filter(e => e.categories.includes(currentCategory));
-  }
-  if (favFilter) {
-    filtered = filtered.filter(e => favorites.has(e.id));
-  }
-  if (excerptFilter) {
-    filtered = filtered.filter(e => e.is_excerpt);
-  }
-  const q = document.getElementById('searchInput').value.trim().toLowerCase();
-  if (q) {
-    filtered = filtered.filter(e => e.content.toLowerCase().includes(q));
+    card.style.display = 'flex';
+    list.style.display = 'none';
+    renderEntry(currentFiltered[currentIndex]);
+    card.scrollTop = 0;
   }
 
-  currentFiltered = filtered;
-
-  const stats = document.getElementById('statsLabel');
-  stats.textContent = `${currentFiltered.length} / ${entries.length}`;
-
-  if (currentFiltered.length === 0) {
-    document.getElementById('emptyState').style.display = 'flex';
-    document.getElementById('entryContent').textContent = '';
-    document.getElementById('entryMeta').innerHTML = '';
-  } else {
-    document.getElementById('emptyState').style.display = 'none';
-  }
-
-  if (isListView) renderList();
-}
-
-function navigateTo(index) {
-  if (currentFiltered.length === 0) return;
-  if (index < 0) index = currentFiltered.length - 1;
-  if (index >= currentFiltered.length) index = 0;
-  currentIndex = index;
-  renderEntry(currentFiltered[currentIndex]);
-  if (isListView) renderList();
-  saveReadingPosition();
+  updateFavBtn();
+  syncSheet();
 }
 
 function renderEntry(entry) {
-  document.getElementById('emptyState').style.display = 'none';
-  document.getElementById('entryContent').innerHTML = `<div class="entry-num">#${entry.id}（${currentIndex + 1}/${currentFiltered.length}）</div>${escHtml(entry.content)}`;
+  const empty = $('emptyState');
+  const content = $('entryContent');
+  const meta = $('entryMeta');
 
-  const meta = document.getElementById('entryMeta');
+  if (!entry) {
+    empty.style.display = 'flex';
+    empty.textContent = hasFilters() ? '没有匹配的条目' : '点击下方「随机」开始阅读';
+    content.textContent = '';
+    meta.innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  content.innerHTML = '<div class="entry-num">#' + entry.id + '（' + (currentIndex + 1) + '/' + currentFiltered.length + '）</div>' + escHtml(entry.content);
+
   let html = '';
-  if (entry.date) html += `<span class="date">${entry.date}</span>`;
-  if (entry.is_excerpt) {
-    html += `<span class="tag excerpt">摘录</span>`;
-  }
-  entry.categories.forEach(c => {
-    html += `<span class="tag">${c}</span>`;
-  });
+  if (entry.date) html += '<span class="date">' + escHtml(entry.date) + '</span>';
+  if (entry.is_excerpt) html += '<span class="tag excerpt">摘录</span>';
+  entry.categories.forEach(c => { html += '<span class="tag">' + escHtml(c) + '</span>'; });
   meta.innerHTML = html;
-
-  const favBtn = document.getElementById('favBtn');
-  if (favorites.has(entry.id)) {
-    favBtn.innerHTML = '<span class="icon">' + STAR_FILLED + '</span> 已收集';
-    favBtn.className = 'action-btn faved';
-  } else {
-    favBtn.innerHTML = '<span class="icon">' + STAR_OUTLINE + '</span> 收集';
-    favBtn.className = 'action-btn';
-  }
 }
 
-const HTML_ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-function escHtml(s) {
-  return s.replace(/[&<>"']/g, c => HTML_ESCAPE_MAP[c]);
+function updateFavBtn() {
+  const btn = $('favBtn');
+  if (!btn) return;
+  const entry = currentFiltered[currentIndex];
+  const on = entry && favorites.has(entry.id);
+  btn.textContent = on ? '已收集' : '收集';
+  btn.className = on ? 'action-btn faved' : 'action-btn';
+}
+
+function renderList() {
+  const box = $('listView');
+  box.innerHTML = currentFiltered.map((e, i) => {
+    const cats = e.categories.map(c => '<span>' + escHtml(c) + '</span>').join('');
+    const faved = favorites.has(e.id);
+    const excerpt = e.is_excerpt ? ' · 摘录' : '';
+    const text = e.content.length > 100 ? e.content.slice(0, 100) + '…' : e.content;
+    const active = i === currentIndex ? ' active' : '';
+    return '<div class="list-item' + active + '" data-idx="' + i + '">' +
+      '<div class="item-date">#' + e.id + ' · ' + (e.date || '无日期') + excerpt + '</div>' +
+      '<div>' + escHtml(text) + '</div>' +
+      '<div class="item-cats">' + cats + '</div>' +
+      '<span class="item-fav' + (faved ? ' on' : '') + '" data-fav="' + e.id + '">' + (faved ? '已收集' : '收') + '</span>' +
+      '</div>';
+  }).join('');
+
+  const active = box.querySelector('.list-item.active');
+  if (active) active.scrollIntoView({ block: 'nearest' });
+}
+
+function navigateTo(index) {
+  if (!currentFiltered.length) return;
+  if (index < 0) index = currentFiltered.length - 1;
+  if (index >= currentFiltered.length) index = 0;
+  currentIndex = index;
+  render();
+  saveReadingPosition();
 }
 
 function randomEntry() {
-  if (currentFiltered.length === 0) {
-    showToast('没有匹配的条目');
-    return;
-  }
-  const idx = Math.floor(Math.random() * currentFiltered.length);
-  currentIndex = idx;
-  renderEntry(currentFiltered[idx]);
+  if (!currentFiltered.length) { showToast('没有匹配的条目'); return; }
+  currentIndex = Math.floor(Math.random() * currentFiltered.length);
+  render();
   saveReadingPosition();
-  if (isListView) renderList();
 }
 
-// --- List View ---
-function renderList() {
-  const container = document.getElementById('listView');
-  container.style.display = 'flex';
-  document.getElementById('cardView').style.display = 'none';
-
-  container.innerHTML = currentFiltered.map((e, i) => {
-    const cats = e.categories.map(c => `<span>${c}</span>`).join('');
-    const fav = favorites.has(e.id) ? STAR_FILLED : STAR_OUTLINE;
-    const excerpt = e.is_excerpt ? ' 📝' : '';
-    const text = e.content.length > 100 ? e.content.slice(0, 100) + '…' : e.content;
-    const active = i === currentIndex ? ' active' : '';
-    return `<div class="list-item${active}" data-idx="${i}">
-      <div class="item-date">#${e.id} &middot; ${e.date || '无日期'}${excerpt}</div>
-      <div>${escHtml(text)}</div>
-      <div class="item-cats">${cats}</div>
-      <span class="item-fav" data-idx2="${i}">${fav}</span>
-    </div>`;
-  }).join('');
-  const activeItem = container.querySelector('.list-item.active');
-  if (activeItem) activeItem.scrollIntoView({ block: 'nearest' });
-}
-
-function showCardView() {
-  document.getElementById('listView').style.display = 'none';
-  document.getElementById('cardView').style.display = 'flex';
-  if (currentFiltered.length > 0 && currentIndex >= 0) {
-    renderEntry(currentFiltered[currentIndex]);
+function jumpTo(id) {
+  let idx = currentFiltered.findIndex(e => e.id === id);
+  if (idx < 0) {
+    currentCategory = '';
+    favFilter = false;
+    excerptFilter = false;
+    searchQuery = '';
+    isListView = false;
+    autoListed = false;
+    computeFiltered();
+    idx = currentFiltered.findIndex(e => e.id === id);
   }
+  if (idx < 0) return false;
+  currentIndex = idx;
+  renderCond();
+  render();
+  saveReadingPosition();
+  return true;
 }
 
-// --- Import / Export Favorites ---
+/* ================= 收藏迁移 ================= */
 async function exportFavorites() {
   const ids = Array.from(favorites);
-  if (ids.length === 0) { showToast('没有收集的条目'); return; }
-  const text = ids.join(',');
-  await navigator.clipboard.writeText(text);
-  showToast(`已复制 ${ids.length} 个收集ID`);
+  if (!ids.length) { showToast('没有收集的条目'); return; }
+  try {
+    await navigator.clipboard.writeText(ids.join(','));
+    showToast('已复制 ' + ids.length + ' 个收集 ID');
+  } catch {
+    showToast('复制失败，请检查浏览器权限');
+  }
 }
 
-async function importFavorites(db) {
-  const input = prompt('粘贴收集ID，用逗号分隔，例如： 1,5,23,42');
+async function importFavorites() {
+  if (!db) { showToast('收藏功能不可用'); return; }
+  const input = prompt('粘贴收集 ID，用逗号分隔，例如： 1,5,23,42');
   if (!input) return;
-  const ids = input.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
-  if (ids.length === 0) { showToast('未识别到有效ID'); return; }
+  const ids = input.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
+  if (!ids.length) { showToast('未识别到有效 ID'); return; }
+
   const tx = db.transaction('favorites', 'readwrite');
   const store = tx.objectStore('favorites');
   ids.forEach(id => store.put({ id }));
@@ -457,190 +389,141 @@ async function importFavorites(db) {
     tx.onerror = () => reject(tx.error);
   });
   ids.forEach(id => favorites.add(id));
-  showToast(`导入了 ${ids.length} 个收集`);
+  showToast('导入了 ' + ids.length + ' 个收集');
   applyFilters();
-  if (currentFiltered.length > 0) randomEntry();
 }
 
-// --- Toast ---
+/* ================= Toast ================= */
 function showToast(msg) {
-  const el = document.getElementById('toast');
-  el.innerHTML = msg;
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = msg;
   el.classList.add('show');
   clearTimeout(el._timer);
   el._timer = setTimeout(() => el.classList.remove('show'), 2000);
 }
 
-// --- Events ---
-function bindEvents(db) {
-  document.getElementById('categoryBar').addEventListener('click', (e) => {
-    const btn = e.target.closest('.cat-btn');
-    if (!btn) return;
-    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentCategory = btn.dataset.cat === '全部' ? '' : btn.dataset.cat;
-    applyFilters();
-    if (currentFiltered.length > 0) randomEntry();
-  });
+/* ================= 抽屉 ================= */
+function openSheet() {
+  const grid = $('catGrid');
+  const active = grid ? grid.querySelector('.cat-cell.on') : null;
+  if (active && active.offsetParent === null) expandCats(true);
+  $('sheet').classList.add('show');
+  $('mask').classList.add('show');
+  syncSheet();
+}
 
-  document.getElementById('searchInput').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    const val = document.getElementById('searchInput').value.trim();
-    if (val.startsWith('#')) {
-      const numStr = val.slice(1);
-      const targetId = parseInt(numStr, 10);
-      if (!isNaN(targetId)) {
-        const idx = currentFiltered.findIndex(e => e.id === targetId);
-        if (idx === -1) {
-          const globalIdx = entries.findIndex(e => e.id === targetId);
-          if (globalIdx === -1) { showToast(`未找到 #${targetId}`); return; }
-          currentCategory = '';
-          document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-          document.querySelector('.cat-btn[data-cat=""]')?.classList.add('active');
-          applyFilters();
-        }
-        const newIdx = currentFiltered.findIndex(e => e.id === targetId);
-        if (newIdx >= 0) {
-          currentIndex = newIdx;
-          if (isListView) { isListView = false; showCardView(); document.getElementById('viewToggleBtn').innerHTML = '<img src="assets/icons/view-list.svg" class="icon-view">'; }
-          renderEntry(currentFiltered[currentIndex]);
-          saveReadingPosition();
-          document.getElementById('searchInput').value = '';
-        }
-      }
-    }
-  });
+function expandCats(expand) {
+  const grid = $('catGrid');
+  const more = $('moreCats');
+  if (!grid || !more) return;
+  grid.classList.toggle('collapsed', !expand);
+  more.textContent = expand ? '收起' : '展开全部 ' + catNames.length + ' 个分类';
+}
 
-  document.getElementById('searchInput').addEventListener('input', () => {
-    const val = document.getElementById('searchInput').value.trim();
-    if (val.startsWith('#')) return;
-    applyFilters();
-    if (currentFiltered.length > 0 && currentIndex >= currentFiltered.length) {
-      currentIndex = 0;
-    }
-    if (isListView) renderList();
-    else if (currentFiltered.length > 0 && currentIndex >= 0) {
-      const currentId = currentFiltered[currentIndex]?.id;
-      const stillIn = currentFiltered.findIndex(e => e.id === currentId);
-      if (stillIn >= 0) currentIndex = stillIn;
-      else currentIndex = 0;
-      renderEntry(currentFiltered[currentIndex]);
-      saveReadingPosition();
-    }
-  });
+function closeSheet() {
+  $('sheet').classList.remove('show');
+  $('mask').classList.remove('show');
+}
 
-  document.getElementById('randomBtn').addEventListener('click', randomEntry);
+/* ================= 事件 ================= */
+function bindEvents() {
+  $('filterBtn').onclick = openSheet;
+  $('closeSheetBtn').onclick = closeSheet;
+  $('doneBtn').onclick = closeSheet;
+  $('mask').onclick = closeSheet;
 
-  document.getElementById('prevBtn').addEventListener('click', () => navigateTo(currentIndex - 1));
-  document.getElementById('nextBtn').addEventListener('click', () => navigateTo(currentIndex + 1));
+  $('prevBtn').onclick = () => navigateTo(currentIndex - 1);
+  $('nextBtn').onclick = () => navigateTo(currentIndex + 1);
+  $('randomBtn').onclick = randomEntry;
 
-  document.getElementById('favBtn').addEventListener('click', async () => {
-    if (currentFiltered.length === 0 || currentIndex < 0) return;
+  $('favBtn').onclick = async () => {
     const entry = currentFiltered[currentIndex];
-    await toggleFavorite(db, entry.id);
-    renderEntry(entry);
-    if (isListView) renderList();
-    showToast(favorites.has(entry.id) ? '已收集 ' + STAR_FILLED : '已取消收集');
-  });
+    if (!entry) return;
+    if (!db) { showToast('收藏功能不可用'); return; }
+    await toggleFavorite(entry.id);
+    render();
+    showToast(favorites.has(entry.id) ? '已收集' : '已取消收集');
+  };
 
-  document.getElementById('categoryBtn').addEventListener('click', () => {
-    window.location.href = 'categories.html';
-  });
+  $('favRow').onclick = () => { favFilter = !favFilter; applyFilters(); saveReadingPosition(); };
+  $('viewRow').onclick = () => {
+    isListView = !isListView;
+    autoListed = false;
+    render();
+    saveReadingPosition();
+  };
+  $('themeItem').onclick = toggleTheme;
+  $('keepPositionItem').onclick = toggleKeepPosition;
 
-  document.getElementById('favFilterBtn').addEventListener('click', () => {
-    favFilter = !favFilter;
-    document.getElementById('favFilterBtn').classList.toggle('active');
-    applyFilters();
-    if (currentFiltered.length > 0) randomEntry();
-  });
+  document.querySelector('#segType [data-t="all"]').onclick = () => { excerptFilter = false; applyFilters(); saveReadingPosition(); };
+  document.querySelector('#segType [data-t="exc"]').onclick = () => { excerptFilter = true; applyFilters(); saveReadingPosition(); };
 
-  document.getElementById('excerptFilterBtn').addEventListener('click', () => {
-    excerptFilter = !excerptFilter;
-    document.getElementById('excerptFilterBtn').classList.toggle('active');
-    applyFilters();
-    if (currentFiltered.length > 0) randomEntry();
-  });
+  $('clearAllBtn').onclick = clearFilters;
 
-  document.getElementById('categoryBar').addEventListener('wheel', (e) => {
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-      e.currentTarget.scrollLeft += e.deltaY;
-      e.preventDefault();
-    }
-  }, { passive: false });
+  $('moreCats').onclick = () => {
+    expandCats($('catGrid').classList.contains('collapsed'));
+  };
 
-  // Sidebar
-  const sidebar = document.getElementById('sidebar');
-  const overlay = document.getElementById('sidebarOverlay');
-  
-  function openSidebar() {
-    sidebar.classList.add('show');
-    overlay.classList.add('show');
-    document.body.style.overflow = 'hidden';
-  }
-  
-  function closeSidebar() {
-    sidebar.classList.remove('show');
-    overlay.classList.remove('show');
-    document.body.style.overflow = '';
-  }
-  
-  document.getElementById('menuBtn').addEventListener('click', openSidebar);
-  document.getElementById('closeSidebarBtn').addEventListener('click', closeSidebar);
-  overlay.addEventListener('click', closeSidebar);
-  
-  document.getElementById('keepPositionItem').addEventListener('click', toggleKeepPosition);
-  document.getElementById('themeItem').addEventListener('click', toggleTheme);
-  
-  document.getElementById('exportItem').addEventListener('click', () => {
-    exportFavorites();
-    closeSidebar();
-  });
-  
-  document.getElementById('importItem').addEventListener('click', () => {
-    importFavorites(db);
-    closeSidebar();
-  });
-  
-  document.getElementById('clearPositionItem').addEventListener('click', () => {
+  $('catPageRow').onclick = () => { window.location.href = 'categories.html'; };
+  $('exportItem').onclick = async () => { await exportFavorites(); closeSheet(); };
+  $('importItem').onclick = async () => { await importFavorites(); closeSheet(); };
+  $('clearPositionItem').onclick = () => {
     localStorage.removeItem('shuqingbu-position');
     showToast('已清除阅读位置');
-    closeSidebar();
-  });
+    closeSheet();
+  };
 
-  document.getElementById('viewToggleBtn').addEventListener('click', () => {
-    isListView = !isListView;
-    if (isListView) {
-      document.getElementById('viewToggleBtn').innerHTML = '<img src="assets/icons/view-list.svg" class="icon-view">';
-      renderList();
-    } else {
-      document.getElementById('viewToggleBtn').innerHTML = '<img src="assets/icons/view-list.svg" class="icon-view">';
-      showCardView();
+  /* 搜索：输入即筛选，自动切到列表；清空后回到卡片 */
+  const input = $('searchInput');
+  input.addEventListener('input', () => {
+    searchQuery = input.value;
+    if (searchQuery.trim() && !isListView) {
+      isListView = true;
+      autoListed = true;
+    } else if (!searchQuery.trim() && autoListed) {
+      isListView = false;
+      autoListed = false;
     }
-    saveReadingPosition();
+    applyFilters();
   });
 
-  document.getElementById('listView').addEventListener('click', (e) => {
-    const item = e.target.closest('.list-item');
-    const fav = e.target.closest('.item-fav');
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const v = input.value.trim();
+    if (v.charAt(0) !== '#') return;
+    const id = parseInt(v.slice(1), 10);
+    if (isNaN(id)) return;
+    if (jumpTo(id)) {
+      input.value = '';
+      searchQuery = '';
+      autoListed = false;
+      renderCond();
+    } else {
+      showToast('未找到 #' + id);
+    }
+  });
+
+  /* 列表点击 */
+  $('listView').addEventListener('click', (e) => {
+    const fav = e.target.closest('[data-fav]');
     if (fav) {
-      const idx = parseInt(fav.dataset.idx2);
-      const entry = currentFiltered[idx];
-      if (entry) {
-        toggleFavorite(db, entry.id).then(() => {
-          renderList();
-          showToast(favorites.has(entry.id) ? '已收集 ' + STAR_FILLED : '已取消收集');
-        });
-      }
+      e.stopPropagation();
+      const id = Number(fav.dataset.fav);
+      if (!db) { showToast('收藏功能不可用'); return; }
+      toggleFavorite(id).then(() => {
+        render();
+        showToast(favorites.has(id) ? '已收集' : '已取消收集');
+      });
       return;
     }
-    if (item) {
-      currentIndex = parseInt(item.dataset.idx);
-      isListView = false;
-      showCardView();
-      renderEntry(currentFiltered[currentIndex]);
-      saveReadingPosition();
-      document.getElementById('viewToggleBtn').innerHTML = '<img src="assets/icons/view-list.svg" class="icon-view">';
-    }
+    const item = e.target.closest('.list-item');
+    if (!item) return;
+    currentIndex = Number(item.dataset.idx);
+    isListView = false;
+    autoListed = false;
+    render();
+    saveReadingPosition();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -648,8 +531,82 @@ function bindEvents(db) {
     if (e.key === 'ArrowLeft') navigateTo(currentIndex - 1);
     if (e.key === 'ArrowRight') navigateTo(currentIndex + 1);
     if (e.key === ' ') { e.preventDefault(); randomEntry(); }
-    if (e.key === 'f' || e.key === 'F') document.getElementById('favBtn').click();
+    if (e.key === 'f' || e.key === 'F') $('favBtn').click();
+    if (e.key === '/') { e.preventDefault(); input.focus(); }
+    if (e.key === 'Escape') closeSheet();
   });
+}
+
+/* ================= 启动 ================= */
+async function init() {
+  try {
+    const resp = await fetch('data/entries.json');
+    entries = await resp.json();
+
+    try {
+      db = await openDB();
+      await loadFavorites();
+    } catch (err) {
+      console.warn('IndexedDB 不可用，收藏功能受限:', err);
+      db = null;
+    }
+
+    initKeepPosition();
+    buildCatGrid();
+
+    /* 从分类页返回 */
+    let fromCategories = false;
+    const selectedCat = localStorage.getItem('selected-category');
+    if (selectedCat !== null) {
+      localStorage.removeItem('selected-category');
+      fromCategories = true;
+      if (selectedCat && entries.some(e => e.categories.includes(selectedCat))) {
+        currentCategory = selectedCat;
+      }
+    }
+
+    applyFilters();
+
+    const position = keepReadingPosition ? loadReadingPosition() : null;
+    if (position && position.entryId) {
+      if (!fromCategories && position.category) {
+        currentCategory = entries.some(e => e.categories.includes(position.category)) ? position.category : '';
+      }
+      favFilter = !!position.favFilter;
+      excerptFilter = !!position.excerptFilter;
+      isListView = position.view === 'list';
+      applyFilters();
+      const idx = currentFiltered.findIndex(e => e.id === position.entryId);
+      if (idx >= 0) {
+        currentIndex = idx;
+      } else {
+        randomEntry();
+      }
+      render();
+      renderCond();
+    } else if (fromCategories) {
+      currentIndex = 0;
+      render();
+    } else {
+      randomEntry();
+    }
+
+    initTheme();
+    bindEvents();
+    syncSheet();
+
+    /* 兜底：万一没渲染出来 */
+    if (currentFiltered.length && !$('entryContent').textContent.trim() && !isListView) {
+      randomEntry();
+    }
+
+    if (window.location.search.includes('_=')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  } catch (error) {
+    console.error('初始化失败:', error);
+    showToast('加载失败，请刷新重试');
+  }
 }
 
 init();
