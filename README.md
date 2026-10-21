@@ -32,6 +32,11 @@ python -m http.server 8080
 
 手机连同一 WiFi，浏览器打开 `http://你的电脑IP:8080` 即可访问。
 
+## 版式方案
+
+- `design/`：五套整体排版备选（静读 / 流 / 索引 / 书页 / 年表）→ http://localhost:8080/design/
+- `simplify/`：四套「只改顶部」的简化方案（合并按钮 / 筛选即状态 / 只剩搜索 / 02+03 合并）→ http://localhost:8080/simplify/
+
 ## 文件说明
 
 | 文件 | 用途 |
