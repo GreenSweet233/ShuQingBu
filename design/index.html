@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抒情簿 · 五套版式</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<script>
+(function () {
+  if (!localStorage.getItem('sq-theme')) localStorage.setItem('sq-theme', 'dark');
+})();
+</script>
+<link rel="stylesheet" href="base.css">
+<style>
+body { padding: 40px 32px 80px; }
+
+.top {
+  max-width: 1400px;
+  margin: 0 auto 34px;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+.title {
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: .22em;
+}
+.note {
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1.9;
+  letter-spacing: .06em;
+  color: var(--text2);
+  max-width: 520px;
+}
+.ctrl { margin-left: auto; display: flex; gap: 20px; align-items: center; }
+
+.grid {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 30px;
+}
+
+.card { display: flex; flex-direction: column; gap: 12px; }
+
+.frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 390 / 844;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  transition: border-color .2s;
+}
+.frame:hover { border-color: var(--text2); }
+.frame iframe {
+  position: absolute;
+  top: 0; left: 0;
+  width: 390px;
+  height: 844px;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.cap { display: flex; align-items: baseline; gap: 10px; }
+.cap b {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .12em;
+}
+.cap span {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: .1em;
+}
+.desc {
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1.85;
+  color: var(--text2);
+  letter-spacing: .03em;
+}
+.open {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: var(--text3);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+  align-self: flex-start;
+  padding-bottom: 2px;
+}
+.open:hover { color: var(--text); border-bottom-color: var(--text); }
+
+@media (max-width: 720px) {
+  body { padding: 26px 18px 60px; }
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .title { font-size: 17px; }
+  .ctrl { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div>
+    <div class="title">抒情簿 · 五套版式</div>
+  </div>
+  <div class="note">同一份数据（1381 条）的五个排版方向，都只用黑白灰、都不带图标。点开任意一个全屏体验，或在这里直接对比。</div>
+  <div class="ctrl">
+    <button class="tbtn" id="themeBtn">夜</button>
+  </div>
+</div>
+
+<div class="grid" id="grid">
+  <figure class="card" style="margin:0">
+    <div class="frame"><iframe src="a-reader.html" loading="lazy" title="A"></iframe></div>
+    <div class="cap"><b>静读</b><span>A</span></div>
+    <div class="desc">一屏一句，控件全部退到边角。翻页靠键盘或底栏，像读一篇箴言。适合随手翻开看一眼就走。</div>
+    <a class="open" href="a-reader.html" target="_blank">全屏打开 →</a>
+  </figure>
+
+  <figure class="card" style="margin:0">
+    <div class="frame"><iframe src="b-feed.html" loading="lazy" title="B"></iframe></div>
+    <div class="cap"><b>流</b><span>B</span></div>
+    <div class="desc">一屏能扫到七八条，日期在左、正文三行截断，点开即展开。适合快速浏览、找感觉。</div>
+    <a class="open" href="b-feed.html" target="_blank">全屏打开 →</a>
+  </figure>
+
+  <figure class="card" style="margin:0">
+    <div class="frame"><iframe src="c-index.html" loading="lazy" title="C"></iframe></div>
+    <div class="cap"><b>索引</b><span>C</span></div>
+    <div class="desc">左边常驻分类目录，右边大字正文。分类和条数一目了然，适合坐电脑前长时间读。</div>
+    <a class="open" href="c-index.html" target="_blank">全屏打开 →</a>
+  </figure>
+
+  <figure class="card" style="margin:0">
+    <div class="frame"><iframe src="d-book.html" loading="lazy" title="D"></iframe></div>
+    <div class="cap"><b>书页</b><span>D</span></div>
+    <div class="desc">纸书排版：页眉、分隔线、首行缩进、页码。点击左右两侧翻页，最「安静」的一套。</div>
+    <a class="open" href="d-book.html" target="_blank">全屏打开 →</a>
+  </figure>
+
+  <figure class="card" style="margin:0">
+    <div class="frame"><iframe src="e-timeline.html" loading="lazy" title="E"></iframe></div>
+    <div class="cap"><b>年表</b><span>E</span></div>
+    <div class="desc">按年份串成一条线，同样的主题几年间怎么变，一眼看得出来。适合回顾而非翻阅。</div>
+    <a class="open" href="e-timeline.html" target="_blank">全屏打开 →</a>
+  </figure>
+</div>
+
+<script>
+(function () {
+  var saved = localStorage.getItem('sq-theme');
+  var light = saved ? saved === 'light' : false;
+  document.documentElement.classList.toggle('light', light);
+
+  function fit() {
+    var frames = document.querySelectorAll('.frame');
+    for (var i = 0; i < frames.length; i++) {
+      var f = frames[i];
+      var ifr = f.querySelector('iframe');
+      if (!ifr) continue;
+      var s = f.clientWidth / 390;
+      ifr.style.transform = 'scale(' + s + ')';
+    }
+  }
+
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+  fit();
+  setTimeout(fit, 300);
+
+  var btn = document.getElementById('themeBtn');
+  btn.textContent = light ? '昼' : '夜';
+
+  btn.onclick = function () {
+    var nowLight = !document.documentElement.classList.contains('light');
+    document.documentElement.classList.toggle('light', nowLight);
+    localStorage.setItem('sq-theme', nowLight ? 'light' : 'dark');
+    btn.textContent = nowLight ? '昼' : '夜';
+    var frames = document.querySelectorAll('iframe');
+    for (var i = 0; i < frames.length; i++) {
+      var src = frames[i].getAttribute('src');
+      frames[i].setAttribute('src', src);
+    }
+    setTimeout(fit, 200);
+  };
+})();
+</script>
+</body>
+</html>

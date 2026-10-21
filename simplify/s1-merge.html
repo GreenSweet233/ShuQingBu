@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0d">
+<title>方案 1 · 只合并按钮</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<script>
+(function () {
+  if (localStorage.getItem('sq2-theme') === 'light') document.documentElement.classList.add('light');
+})();
+</script>
+<link rel="stylesheet" href="app.css">
+<style>
+/* 方案 1：按钮 5 → 2，分类条原样保留 */
+.top-actions { position: relative; gap: 16px; }
+.pop .k { font-size: 10px; color: var(--text3); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>抒情簿</h1>
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="搜索内容... / #跳转">
+  </div>
+  <div class="top-actions">
+    <button id="filterBtn" class="sbtn">筛选</button>
+    <button id="moreBtn" class="sbtn">更多</button>
+
+    <div class="pop" id="pop">
+      <button id="popFav"><span>只看收集</span><span class="k" id="favN"></span></button>
+      <button id="popExc"><span>只看摘录</span><span class="k" id="excN"></span></button>
+      <button id="popClear"><span>清空筛选</span></button>
+    </div>
+  </div>
+  <span class="stats" id="statsLabel"></span>
+</header>
+
+<div class="category-bar" id="categoryBar"></div>
+
+<div class="main-area">
+  <div class="card" id="cardView">
+    <div class="empty-state" id="emptyState">没有匹配的条目</div>
+    <div class="content" id="entryContent"></div>
+    <div class="meta" id="entryMeta"></div>
+  </div>
+  <div id="listView"></div>
+</div>
+
+<div class="bottom-bar">
+  <button class="action-btn" id="prevBtn">上一条</button>
+  <button class="action-btn primary" id="randomBtn">随机</button>
+  <button class="action-btn" id="nextBtn">下一条</button>
+  <button class="action-btn" id="favBtn">收集</button>
+</div>
+
+<div id="toast"></div>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <span class="sheet-title">更多</span>
+    <button class="sbtn" data-close>关闭</button>
+  </div>
+  <div class="sheet-body">
+    <div class="group">
+      <div class="group-title">视图</div>
+      <div class="seg" id="segView">
+        <button data-v="card">卡片</button>
+        <button data-v="list">列表</button>
+      </div>
+    </div>
+    <div class="group">
+      <div class="group-title">外观</div>
+      <button class="switch-row" id="themeRow">深色模式 <span class="tg" id="themeTg"></span></button>
+    </div>
+    <div class="group">
+      <div class="group-title">其他</div>
+      <button class="switch-row" id="catPageRow">打开分类总览 <span class="pill">整页</span></button>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="sbtn" id="clearAll">清空筛选</button>
+    <span class="stats" id="sheetCount"></span>
+    <button class="sbtn" data-close>完成</button>
+  </div>
+</div>
+
+<script src="core.js"></script>
+<script>
+(function () {
+  var pop = document.getElementById('pop');
+  var sheet = document.getElementById('sheet');
+  var mask = document.getElementById('mask');
+  var sheetApi = APP.bindSheet(document.getElementById('moreBtn'), sheet, mask);
+
+  function sync() {
+    var s = APP.state;
+
+    document.getElementById('statsLabel').textContent = APP.list.length + ' / ' + APP.entries.length;
+    document.getElementById('sheetCount').textContent = APP.list.length + ' / ' + APP.entries.length;
+    document.getElementById('favN').textContent = APP.favs.size;
+    document.getElementById('excN').textContent = APP.entries.filter(function (e) { return e.is_excerpt; }).length;
+
+    document.getElementById('popFav').classList.toggle('on', s.favOnly);
+    document.getElementById('popExc').classList.toggle('on', s.excerptOnly);
+    document.getElementById('filterBtn').classList.toggle('on', s.favOnly || s.excerptOnly);
+
+    Array.prototype.forEach.call(document.querySelectorAll('#segView button'), function (b) {
+      b.classList.toggle('on', b.dataset.v === s.view);
+    });
+    var light = document.documentElement.classList.contains('light');
+    document.getElementById('themeTg').classList.toggle('on', !light);
+
+    Array.prototype.forEach.call(document.querySelectorAll('.cat-btn'), function (b) {
+      b.classList.toggle('active', (b.dataset.cat || '') === s.cat);
+    });
+
+    if (s.view === 'list') APP.renderList();
+  }
+
+  function buildChips() {
+    var bar = document.getElementById('categoryBar');
+    bar.innerHTML = '<button class="cat-btn" data-cat="">全部</button>';
+    APP.cats.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'cat-btn';
+      b.dataset.cat = c;
+      b.innerHTML = APP.esc(c) + ' <span class="cat-count">' + APP.counts[c] + '</span>';
+      bar.appendChild(b);
+    });
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('.cat-btn');
+      if (!b) return;
+      APP.set({ cat: b.dataset.cat });
+    });
+  }
+
+  APP.onChange = sync;
+  APP.load().then(function () {
+    buildChips();
+    APP.bind();
+    APP.bindSearch(false);
+    sync();
+    if (APP.state.view === 'list') APP.renderList();
+  });
+
+  /* 筛选下拉 */
+  document.getElementById('filterBtn').onclick = function (e) {
+    e.stopPropagation();
+    pop.classList.toggle('show');
+  };
+  pop.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.addEventListener('click', function () { pop.classList.remove('show'); });
+
+  document.getElementById('popFav').onclick = function () {
+    APP.set({ favOnly: !APP.state.favOnly });
+  };
+  document.getElementById('popExc').onclick = function () {
+    APP.set({ excerptOnly: !APP.state.excerptOnly });
+  };
+  document.getElementById('popClear').onclick = function () {
+    APP.clear();
+    pop.classList.remove('show');
+  };
+
+  /* 更多面板 */
+  Array.prototype.forEach.call(document.querySelectorAll('#segView button'), function (b) {
+    b.onclick = function () { APP.set({ view: b.dataset.v }); };
+  });
+
+  document.getElementById('themeRow').onclick = function () {
+    var light = !document.documentElement.classList.contains('light');
+    document.documentElement.classList.toggle('light', light);
+    localStorage.setItem('sq2-theme', light ? 'light' : 'dark');
+    document.querySelector('meta[name="theme-color"]').content = light ? '#ffffff' : '#0d0d0d';
+    sync();
+  };
+
+  document.getElementById('catPageRow').onclick = function () {
+    window.location.href = '../categories.html';
+  };
+
+  document.getElementById('clearAll').onclick = function () { APP.clear(); };
+})();
+</script>
+</body>
+</html>

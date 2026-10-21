@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>方案 A · 静读</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<link rel="stylesheet" href="base.css">
+<style>
+/* ============ A · 静读：一屏一句，除正文外全部退让 ============ */
+body { overflow: hidden; }
+
+.wrap {
+  height: 100vh;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 0 44px;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 34px 0 0;
+}
+.brand {
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: .44em;
+  color: var(--text);
+}
+.tools { display: flex; gap: 18px; }
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 40px 0;
+}
+.stage .inner { margin: auto 0; }
+.no {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .18em;
+  color: var(--text3);
+  margin-bottom: 34px;
+}
+.text {
+  font-size: 21px;
+  line-height: 2.05;
+  letter-spacing: .03em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.text.empty { font-size: 14px; color: var(--text2); letter-spacing: .08em; }
+.meta {
+  margin-top: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: .1em;
+  color: var(--text2);
+}
+.meta i { width: 18px; height: 1px; background: var(--text3); }
+
+footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 16px 0 26px;
+}
+.pager { display: flex; gap: 22px; }
+.hint { font-family: var(--mono); font-size: 9px; color: var(--text3); letter-spacing: .1em; }
+
+.progress {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: 1px;
+  background: var(--line);
+}
+.progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--text);
+  transition: width .3s ease;
+}
+
+/* ============ 抽屉 ============ */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--bg);
+  display: none;
+  flex-direction: column;
+  padding: 30px 44px 40px;
+}
+.sheet.open { display: flex; }
+.sheet-top { display: flex; justify-content: flex-end; }
+.find {
+  margin-top: 24px;
+  width: 100%;
+  font-size: 22px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+}
+.find::placeholder { color: var(--text3); }
+.sheet.cats .find { display: none; }
+
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; margin-top: 22px; }
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+}
+.row:hover { border-bottom-color: var(--line); }
+.row .k { font-family: var(--mono); font-size: 10px; color: var(--text3); width: 46px; flex: 0 0 auto; }
+.row .t { font-size: 14px; line-height: 1.6; color: var(--text); }
+.row .n { margin-left: auto; font-size: 10px; color: var(--text3); }
+
+.cat-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text2);
+}
+.cat-row:hover, .cat-row.on { color: var(--text); }
+.cat-row .n { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-left: auto; }
+
+@media (max-width: 560px) {
+  .wrap { padding: 0 26px; }
+  .sheet { padding: 26px; }
+  header { padding: 26px 0 0; }
+  .text { font-size: 18px; line-height: 1.95; }
+  .hint { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="brand">抒情簿</span>
+    <nav class="tools">
+      <button class="tbtn" id="findBtn">寻找</button>
+      <button class="tbtn" id="catBtn">分类</button>
+      <button class="tbtn" id="favBtn">收集</button>
+      <button class="tbtn" id="themeBtn">夜</button>
+    </nav>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="inner">
+      <div class="no" id="no"></div>
+      <p class="text" id="text"></p>
+      <div class="meta">
+        <span id="date"></span>
+        <i></i>
+        <span id="cats"></span>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span class="mono" id="pos">000 / 000</span>
+    <div class="pager">
+      <button class="tbtn" id="prevBtn">上一条</button>
+      <button class="tbtn" id="randBtn">随机</button>
+      <button class="tbtn" id="nextBtn">下一条</button>
+    </div>
+    <span class="hint">← → / SPACE</span>
+  </footer>
+</div>
+
+<div class="progress"><i id="bar"></i></div>
+
+<div class="sheet" id="sheet">
+  <div class="sheet-top"><button class="tbtn" id="closeSheet">关闭</button></div>
+  <input class="find" id="find" placeholder="搜索正文…">
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+
+<script src="base.js"></script>
+<script>
+(function () {
+  SQ.initTheme(false);
+
+  var list = [], i = 0, cat = '', q = '';
+  var $ = function (id) { return document.getElementById(id); };
+
+  SQ.load().then(function () {
+    $('find').placeholder = '搜索 ' + SQ.entries.length + ' 条…';
+    rebuild(); render();
+  });
+
+  function rebuild() {
+    list = SQ.entries.filter(function (e) {
+      if (cat && e.categories.indexOf(cat) < 0) return false;
+      if (q && e.content.toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    if (i >= list.length) i = 0;
+  }
+
+  function render() {
+    var e = list[i];
+    var bar = $('bar');
+    bar.style.width = list.length ? ((i + 1) / list.length * 100) + '%' : '0';
+    $('pos').textContent = SQ.pad(i + 1) + ' / ' + list.length;
+
+    var t = $('text');
+    if (!e) {
+      t.textContent = '没有匹配的条目';
+      t.classList.add('empty');
+      $('no').textContent = '';
+      $('date').textContent = '';
+      $('cats').textContent = '';
+      $('favBtn').textContent = '收集';
+      $('favBtn').classList.remove('on');
+      return;
+    }
+    t.classList.remove('empty');
+    t.textContent = e.content;
+    $('no').textContent = '#' + e.id;
+    $('date').textContent = e.date || '—';
+    $('cats').textContent = e.categories.join(' / ') || (e.is_excerpt ? '摘录' : '');
+    var faved = SQ.isFav(e.id);
+    $('favBtn').textContent = faved ? '已收集' : '收集';
+    $('favBtn').classList.toggle('on', faved);
+
+    $('stage').classList.remove('swap');
+    void $('stage').offsetWidth;
+    $('stage').classList.add('swap');
+  }
+
+  function go(n) {
+    if (!list.length) return;
+    i = (n + list.length) % list.length;
+    render();
+  }
+
+  function random() {
+    if (!list.length) return;
+    i = Math.floor(Math.random() * list.length);
+    render();
+  }
+
+  $('prevBtn').onclick = function () { go(i - 1); };
+  $('nextBtn').onclick = function () { go(i + 1); };
+  $('randBtn').onclick = random;
+
+  $('favBtn').onclick = function () {
+    var e = list[i];
+    if (e) { SQ.toggleFav(e.id); render(); }
+  };
+
+  $('themeBtn').onclick = function () {
+    var light = SQ.toggleTheme();
+    this.textContent = light ? '昼' : '夜';
+  };
+  $('themeBtn').textContent = document.documentElement.classList.contains('light') ? '昼' : '夜';
+
+  /* 抽屉 */
+  var sheet = $('sheet');
+  function openSheet(mode) {
+    sheet.classList.add('open');
+    sheet.classList.toggle('cats', mode === 'cats');
+    $('sheetBody').innerHTML = '';
+    if (mode === 'find') {
+      $('find').value = q;
+      $('find').focus();
+      showResults();
+    } else {
+      showCats();
+    }
+  }
+  function closeSheet() { sheet.classList.remove('open'); }
+  $('findBtn').onclick = function () { openSheet('find'); };
+  $('catBtn').onclick = function () { openSheet('cats'); };
+  $('closeSheet').onclick = closeSheet;
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
+
+  function showResults() {
+    var body = $('sheetBody');
+    body.innerHTML = '';
+    var kw = q.trim().toLowerCase();
+    var hits = kw ? SQ.entries.filter(function (e) { return e.content.toLowerCase().indexOf(kw) >= 0; }) : [];
+    hits.slice(0, 80).forEach(function (e) {
+      var d = document.createElement('div');
+      d.className = 'row';
+      d.innerHTML = '<span class="k">#' + e.id + '</span><span class="t">' + SQ.esc(e.content) + '</span>';
+      d.onclick = function () {
+        cat = ''; q = '';
+        list = SQ.entries.slice();
+        i = list.indexOf(e);
+        closeSheet(); render();
+      };
+      body.appendChild(d);
+    });
+    if (!kw) {
+      body.innerHTML = '<div class="mono" style="padding:20px 0">输入关键词后回车</div>';
+    } else if (!hits.length) {
+      body.innerHTML = '<div class="mono" style="padding:20px 0">没有结果</div>';
+    }
+  }
+
+  function showCats() {
+    var body = $('sheetBody');
+    body.innerHTML = '';
+    var all = document.createElement('div');
+    all.className = 'cat-row' + (cat === '' ? ' on' : '');
+    all.innerHTML = '<span>全部</span><span class="n">' + SQ.entries.length + '</span>';
+    all.onclick = function () { cat = ''; rebuild(); i = 0; closeSheet(); render(); };
+    body.appendChild(all);
+
+    SQ.cats.forEach(function (c) {
+      var d = document.createElement('div');
+      d.className = 'cat-row' + (cat === c ? ' on' : '');
+      d.innerHTML = '<span>' + SQ.esc(c) + '</span><span class="n">' + SQ.counts[c] + '</span>';
+      d.onclick = function () { cat = c; q = ''; rebuild(); i = 0; closeSheet(); render(); };
+      body.appendChild(d);
+    });
+  }
+
+  var timer;
+  $('find').addEventListener('input', function () {
+    q = this.value;
+    clearTimeout(timer);
+    timer = setTimeout(showResults, 120);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') go(i - 1);
+    if (e.key === 'ArrowRight') go(i + 1);
+    if (e.key === ' ') { e.preventDefault(); random(); }
+    if (e.key === 'f' || e.key === 'F') $('favBtn').click();
+    if (e.key === '/') { e.preventDefault(); openSheet('find'); }
+    if (e.key === 'Escape') closeSheet();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>方案 C · 索引</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<link rel="stylesheet" href="base.css">
+<style>
+/* ============ C · 索引：左目录，右正文 ============ */
+.shell {
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* 侧栏 */
+.side {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+.side-head { padding: 30px 24px 18px; }
+.brand {
+  display: block;
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: .4em;
+  margin-bottom: 18px;
+}
+.find {
+  width: 100%;
+  font-size: 12.5px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.find::placeholder { color: var(--text3); letter-spacing: .06em; }
+
+.label {
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: .3em;
+  color: var(--text3);
+  padding: 10px 24px 8px;
+}
+
+.cats {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 12px 20px;
+}
+.cat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text2);
+  border-left: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+}
+.cat:hover { color: var(--text); }
+.cat.on { color: var(--text); border-left-color: var(--text); }
+.cat .n {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text3);
+}
+
+.side-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px 22px;
+  border-top: 1px solid var(--line);
+}
+
+/* 正文 */
+.main {
+  overflow-y: auto;
+  padding: 12vh 56px 40px;
+}
+.inner { max-width: 620px; margin: 0 auto; }
+
+.crumb {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .16em;
+  color: var(--text3);
+  margin-bottom: 32px;
+}
+
+.text {
+  font-size: 18px;
+  line-height: 2;
+  letter-spacing: .025em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.meta {
+  margin-top: 40px;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: var(--text2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.meta span { position: relative; }
+.meta span + span::before {
+  content: "/";
+  position: absolute;
+  left: -9px;
+  color: var(--text3);
+}
+
+.pager {
+  margin-top: 46px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 26px;
+}
+
+.dirBtn { display: none; }
+.scrim { display: none; }
+
+@media (max-width: 820px) {
+  .shell { grid-template-columns: 1fr; }
+  .side {
+    position: fixed;
+    top: 0; bottom: 0; left: 0;
+    width: 300px;
+    max-width: 84vw;
+    z-index: 30;
+    border-right: 1px solid var(--line);
+    transform: translateX(-101%);
+    transition: transform .28s ease;
+  }
+  .side.open { transform: translateX(0); }
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.5);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .25s;
+    z-index: 25;
+  }
+  .scrim.show { opacity: 1; visibility: visible; }
+  .dirBtn {
+    display: block;
+    position: fixed;
+    top: 16px;
+    left: 18px;
+    z-index: 20;
+    font-family: var(--sans);
+    font-size: 11px;
+    letter-spacing: .12em;
+    color: var(--text2);
+    background: var(--bg);
+    padding: 6px 8px;
+  }
+  .main { padding: 64px 22px 40px; }
+  .text { font-size: 16.5px; line-height: 1.95; }
+  .pager { gap: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <aside class="side" id="side">
+    <div class="side-head">
+      <span class="brand">抒情簿</span>
+      <input class="find" id="q" placeholder="搜索正文">
+    </div>
+    <div class="label">分类</div>
+    <nav class="cats" id="cats"></nav>
+    <div class="side-foot">
+      <span class="mono" id="stat"></span>
+      <button class="tbtn" id="themeBtn">夜</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="inner">
+      <div class="crumb" id="crumb"></div>
+      <p class="text" id="text"></p>
+      <div class="meta" id="meta"></div>
+      <div class="pager">
+        <button class="tbtn" id="prev">上一条</button>
+        <button class="tbtn" id="rand">随机</button>
+        <button class="tbtn" id="next">下一条</button>
+        <button class="tbtn" id="fav">收集</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<button class="dirBtn" id="dirBtn">目录</button>
+<div class="scrim" id="scrim"></div>
+
+<script src="base.js"></script>
+<script>
+(function () {
+  SQ.initTheme(false);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var list = [], i = 0, cat = '', q = '';
+
+  SQ.load().then(function () {
+    buildCats();
+    rebuild(); render();
+    $('themeBtn').textContent = document.documentElement.classList.contains('light') ? '昼' : '夜';
+  });
+
+  function buildCats() {
+    var nav = $('cats');
+    nav.innerHTML = '';
+
+    var all = document.createElement('button');
+    all.className = 'cat on';
+    all.dataset.cat = '';
+    all.innerHTML = '<span>全部</span><span class="n">' + SQ.entries.length + '</span>';
+    nav.appendChild(all);
+
+    SQ.cats.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'cat';
+      b.dataset.cat = c;
+      b.innerHTML = '<span>' + SQ.esc(c) + '</span><span class="n">' + SQ.counts[c] + '</span>';
+      nav.appendChild(b);
+    });
+
+    nav.addEventListener('click', function (e) {
+      var b = e.target.closest('.cat');
+      if (!b) return;
+      cat = b.dataset.cat;
+      Array.prototype.forEach.call(nav.children, function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      q = '';
+      $('q').value = '';
+      rebuild(); i = 0; render(); closeSide();
+    });
+  }
+
+  function rebuild() {
+    var kw = q.trim().toLowerCase();
+    list = SQ.entries.filter(function (e) {
+      if (cat && e.categories.indexOf(cat) < 0) return false;
+      if (kw && e.content.toLowerCase().indexOf(kw) < 0) return false;
+      return true;
+    });
+    if (i >= list.length) i = 0;
+  }
+
+  function render() {
+    var e = list[i];
+    $('stat').textContent = list.length + ' / ' + SQ.entries.length;
+    var t = $('text');
+    if (!e) {
+      $('crumb').textContent = '';
+      t.textContent = '没有匹配的条目';
+      t.style.color = 'var(--text2)';
+      $('meta').innerHTML = '';
+      $('fav').textContent = '收集';
+      $('fav').classList.remove('on');
+      return;
+    }
+    t.style.color = '';
+    t.textContent = e.content;
+    $('crumb').textContent = '#' + SQ.pad(e.id) + '   ' + (e.date || '—');
+    var tags = (e.categories || []).map(function (c) { return '<span>' + SQ.esc(c) + '</span>'; }).join('');
+    if (e.is_excerpt) tags = '<span>摘录</span>' + tags;
+    $('meta').innerHTML = tags;
+    var faved = SQ.isFav(e.id);
+    $('fav').textContent = faved ? '已收集' : '收集';
+    $('fav').classList.toggle('on', faved);
+  }
+
+  function go(n) {
+    if (!list.length) return;
+    i = (n + list.length) % list.length;
+    render();
+    document.querySelector('.main').scrollTop = 0;
+  }
+
+  $('prev').onclick = function () { go(i - 1); };
+  $('next').onclick = function () { go(i + 1); };
+  $('rand').onclick = function () { if (list.length) { i = Math.floor(Math.random() * list.length); render(); } };
+  $('fav').onclick = function () { var e = list[i]; if (e) { SQ.toggleFav(e.id); render(); } };
+
+  $('q').addEventListener('input', function () {
+    q = this.value;
+    clearTimeout(window.__t);
+    window.__t = setTimeout(function () { rebuild(); i = 0; render(); }, 140);
+  });
+
+  $('themeBtn').onclick = function () {
+    var light = SQ.toggleTheme();
+    this.textContent = light ? '昼' : '夜';
+  };
+
+  /* 移动端目录 */
+  var side = $('side'), scrim = $('scrim');
+  function openSide() { side.classList.add('open'); scrim.classList.add('show'); }
+  function closeSide() { side.classList.remove('open'); scrim.classList.remove('show'); }
+  $('dirBtn').onclick = openSide;
+  scrim.onclick = closeSide;
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') go(i - 1);
+    if (e.key === 'ArrowRight') go(i + 1);
+    if (e.key === ' ') { e.preventDefault(); $('rand').click(); }
+    if (e.key === 'f' || e.key === 'F') $('fav').click();
+  });
+})();
+</script>
+</body>
+</html>

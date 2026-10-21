@@ -1,0 +1,65 @@
+/* 共享基础：只允许黑 / 白 / 灰 */
+:root {
+  --bg: #0d0d0d;
+  --surface: #141414;
+  --surface2: #1c1c1c;
+  --text: #ededed;
+  --text2: #8a8a8a;
+  --text3: #565656;
+  --line: #272727;
+
+  --serif: "Songti SC", "SimSun", "Noto Serif SC", "STSong", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono: "SF Mono", "Consolas", "Menlo", monospace;
+}
+.light {
+  --bg: #ffffff;
+  --surface: #fafafa;
+  --surface2: #f2f2f2;
+  --text: #111111;
+  --text2: #777777;
+  --text3: #9d9d9d;
+  --line: #e4e4e4;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--serif);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .3s ease, color .3s ease;
+}
+
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+input { background: none; border: 0; outline: none; }
+::selection { background: var(--text); color: var(--bg); }
+
+.tbtn {
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: .12em;
+  color: var(--text2);
+  padding: 2px 0;
+  transition: color .2s;
+}
+.tbtn:hover { color: var(--text); }
+.tbtn.on {
+  color: var(--text);
+  border-bottom: 1px solid currentColor;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: var(--text3);
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+::-webkit-scrollbar-track { background: transparent; }

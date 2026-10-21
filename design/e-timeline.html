@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>方案 E · 年表</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<link rel="stylesheet" href="base.css">
+<style>
+/* ============ E · 年表：按年份回看思考轨迹 ============ */
+.shell { max-width: 800px; margin: 0 auto; padding: 0 28px 140px; }
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 30px 0 20px;
+}
+.brand {
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: .4em;
+}
+.sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  color: var(--text3);
+}
+header .find {
+  margin-left: auto;
+  width: 160px;
+  font-size: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+header .find::placeholder { color: var(--text3); }
+
+.chips {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 12px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--text3);
+  padding-bottom: 2px;
+  border-bottom: 1px solid transparent;
+}
+.chip:hover { color: var(--text2); }
+.chip.on { color: var(--text); border-bottom-color: var(--text); }
+
+/* 分组 */
+.group {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 26px;
+  padding-top: 26px;
+}
+.year {
+  position: sticky;
+  top: 58px;
+  align-self: start;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .16em;
+  color: var(--text2);
+  padding-top: 4px;
+}
+.year small {
+  display: block;
+  margin-top: 6px;
+  font-size: 9px;
+  letter-spacing: .1em;
+  color: var(--text3);
+}
+
+.nodes {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+
+.node {
+  position: relative;
+  padding: 4px 0 26px;
+  cursor: pointer;
+}
+.node::before {
+  content: "";
+  position: absolute;
+  left: -26.5px;
+  top: 12px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text3);
+  transition: background .2s, transform .2s;
+}
+.node:hover::before { background: var(--text); }
+.node.on::before { background: var(--text); transform: scale(1.4); }
+
+.node .row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.node .d {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .1em;
+  color: var(--text3);
+  flex: 0 0 auto;
+  width: 34px;
+}
+.node .save {
+  margin-left: auto;
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: .1em;
+  color: var(--text3);
+  opacity: 0;
+  transition: opacity .2s, color .2s;
+}
+.node:hover .save, .node .save.on { opacity: 1; }
+.node .save.on { color: var(--text); }
+.node .save:hover { color: var(--text); }
+
+.node .body {
+  font-size: 14.5px;
+  line-height: 1.9;
+  letter-spacing: .015em;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.node.open .body { display: block; -webkit-line-clamp: unset; overflow: visible; }
+
+.node .tags {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  letter-spacing: .06em;
+  color: var(--text3);
+}
+
+.empty {
+  padding: 80px 0;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: .1em;
+  color: var(--text2);
+}
+
+@media (max-width: 640px) {
+  .shell { padding: 0 20px 100px; }
+  header { padding: 22px 0 14px; gap: 12px; }
+  .group { grid-template-columns: 1fr; gap: 0; padding-top: 22px; }
+  .year { position: static; padding: 0 0 12px; font-size: 11px; }
+  .year small { display: inline; margin-left: 8px; }
+  header .sub { display: none; }
+  header .find { width: 120px; }
+  .nodes { padding-left: 16px; }
+  .node::before { left: -18.5px; }
+  .node .body { font-size: 14px; }
+  .node .save { opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <header>
+    <span class="brand">抒情簿</span>
+    <span class="sub" id="sub"></span>
+    <input class="find" id="q" placeholder="搜索">
+    <button class="tbtn" id="themeBtn">夜</button>
+  </header>
+
+  <div class="chips" id="chips"></div>
+  <main id="tl"></main>
+</div>
+
+<script src="base.js"></script>
+<script>
+(function () {
+  SQ.initTheme(false);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var cat = '', q = '', openId = null;
+
+  SQ.load().then(function () {
+    var years = {};
+    SQ.entries.forEach(function (e) {
+      var y = SQ.yearOf(e);
+      if (!years[y]) years[y] = 0;
+      years[y]++;
+    });
+    var keys = Object.keys(years).filter(function (k) { return k !== '未标注'; }).sort();
+    $('sub').textContent = SQ.entries.length + ' 条　' + (keys[0] || '') + '—' + (keys[keys.length - 1] || '');
+    buildChips();
+    render();
+    $('themeBtn').textContent = document.documentElement.classList.contains('light') ? '昼' : '夜';
+  });
+
+  function buildChips() {
+    var box = $('chips');
+    box.innerHTML = '';
+    var all = document.createElement('button');
+    all.className = 'chip on';
+    all.dataset.cat = '';
+    all.textContent = '全部';
+    box.appendChild(all);
+    SQ.cats.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'chip';
+      b.dataset.cat = c;
+      b.textContent = c;
+      box.appendChild(b);
+    });
+    box.addEventListener('click', function (ev) {
+      var chip = ev.target.closest('.chip');
+      if (!chip) return;
+      cat = chip.dataset.cat;
+      Array.prototype.forEach.call(box.children, function (x) { x.classList.remove('on'); });
+      chip.classList.add('on');
+      openId = null;
+      render();
+    });
+  }
+
+  function render() {
+    var tl = $('tl');
+    var kw = q.trim().toLowerCase();
+    var rows = SQ.entries.filter(function (e) {
+      if (cat && e.categories.indexOf(cat) < 0) return false;
+      if (kw && e.content.toLowerCase().indexOf(kw) < 0) return false;
+      return true;
+    });
+
+    if (!rows.length) {
+      tl.innerHTML = '<div class="empty">没有匹配的条目</div>';
+      return;
+    }
+
+    var groups = [], map = {};
+    rows.forEach(function (e) {
+      var y = SQ.yearOf(e);
+      if (!map[y]) { map[y] = []; groups.push(y); }
+      map[y].push(e);
+    });
+
+    var html = '';
+    groups.forEach(function (y) {
+      html += '<section class="group"><div class="year">' + y + '<small>' + map[y].length + ' 条</small></div><div class="nodes">';
+      map[y].forEach(function (e) {
+        var faved = SQ.isFav(e.id);
+        var tags = (e.categories || []).map(function (c) { return '<span>' + SQ.esc(c) + '</span>'; }).join('');
+        if (e.is_excerpt) tags = '<span>摘录</span>' + tags;
+        html += '<article class="node' + (openId === e.id ? ' on' : '') + '" data-id="' + e.id + '">' +
+          '<div class="row"><span class="d">' + (SQ.dayOf(e) || '—') + '</span>' +
+          '<span class="save' + (faved ? ' on' : '') + '" data-fav="' + e.id + '">' + (faved ? '已收集' : '收集') + '</span></div>' +
+          '<div class="body">' + SQ.esc(e.content) + '</div>' +
+          '<div class="tags">' + tags + '</div>' +
+          '</article>';
+      });
+      html += '</div></section>';
+    });
+    tl.innerHTML = html;
+  }
+
+  $('tl').addEventListener('click', function (ev) {
+    var fav = ev.target.closest('[data-fav]');
+    if (fav) {
+      ev.stopPropagation();
+      var id = Number(fav.dataset.fav);
+      var on = SQ.toggleFav(id);
+      fav.textContent = on ? '已收集' : '收集';
+      fav.classList.toggle('on', on);
+      return;
+    }
+    var node = ev.target.closest('.node');
+    if (!node) return;
+    var nid = Number(node.dataset.id);
+    var open = node.classList.toggle('on');
+    openId = open ? nid : null;
+    Array.prototype.forEach.call(document.querySelectorAll('.node.on'), function (n) {
+      if (Number(n.dataset.id) !== openId) n.classList.remove('on');
+    });
+  });
+
+  $('q').addEventListener('input', function () {
+    q = this.value;
+    clearTimeout(window.__t);
+    window.__t = setTimeout(function () { openId = null; render(); }, 140);
+  });
+
+  $('themeBtn').onclick = function () {
+    var light = SQ.toggleTheme();
+    this.textContent = light ? '昼' : '夜';
+  };
+})();
+</script>
+</body>
+</html>

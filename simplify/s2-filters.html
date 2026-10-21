@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0d">
+<title>方案 2 · 筛选即状态</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<script>
+(function () {
+  if (localStorage.getItem('sq2-theme') === 'light') document.documentElement.classList.add('light');
+})();
+</script>
+<link rel="stylesheet" href="app.css">
+<style>
+/* 方案 2：没有分类条，计数只在筛选后出现 */
+.top-actions { position: relative; }
+.cond { padding-top: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>抒情簿</h1>
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="搜索内容... / #跳转">
+  </div>
+  <div class="top-actions">
+    <button id="filterBtn" class="sbtn">筛选</button>
+  </div>
+</header>
+
+<div class="cond" id="cond" hidden></div>
+
+<div class="main-area">
+  <div class="card" id="cardView">
+    <div class="empty-state" id="emptyState">没有匹配的条目</div>
+    <div class="content" id="entryContent"></div>
+    <div class="meta" id="entryMeta"></div>
+  </div>
+  <div id="listView"></div>
+</div>
+
+<div class="bottom-bar">
+  <button class="action-btn" id="prevBtn">上一条</button>
+  <button class="action-btn primary" id="randomBtn">随机</button>
+  <button class="action-btn" id="nextBtn">下一条</button>
+  <button class="action-btn" id="favBtn">收集</button>
+</div>
+
+<div id="toast"></div>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <span class="sheet-title">筛选</span>
+    <button class="sbtn" data-close>关闭</button>
+  </div>
+  <div class="sheet-body">
+    <div class="group">
+      <div class="group-title">分类</div>
+      <div class="cat-grid" id="catGrid"></div>
+    </div>
+    <div class="group">
+      <div class="group-title">类型</div>
+      <div class="seg" id="segType">
+        <button data-t="all">全部</button>
+        <button data-t="exc">摘录</button>
+      </div>
+    </div>
+    <div class="group">
+      <div class="group-title">收藏</div>
+      <button class="switch-row" id="favRow">只看已收集 <span class="tg" id="favTg"></span></button>
+      <button class="switch-row" id="viewRow">列表浏览 <span class="tg" id="viewTg"></span></button>
+      <button class="switch-row" id="themeRow">深色模式 <span class="tg" id="themeTg"></span></button>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="sbtn" id="clearAll">清空</button>
+    <span class="stats" id="sheetCount"></span>
+    <button class="sbtn" data-close>完成</button>
+  </div>
+</div>
+
+<script src="core.js"></script>
+<script>
+(function () {
+  var cond = document.getElementById('cond');
+  var sheet = document.getElementById('sheet');
+  var mask = document.getElementById('mask');
+  var api = APP.bindSheet(document.getElementById('filterBtn'), sheet, mask);
+
+  var excTotal = 0;
+
+  function chip(label, onRemove) {
+    var b = document.createElement('button');
+    b.className = 'cond-chip';
+    b.innerHTML = '<span>' + APP.esc(label) + '</span><span class="x">×</span>';
+    b.onclick = onRemove;
+    return b;
+  }
+
+  function sync() {
+    var s = APP.state;
+
+    /* 条件条 */
+    cond.innerHTML = '';
+    var active = APP.filterCount() > 0;
+    cond.hidden = !active;
+    if (active) {
+      if (s.cat) cond.appendChild(chip(s.cat, function () { APP.set({ cat: '' }); }));
+      if (s.favOnly) cond.appendChild(chip('只看收集', function () { APP.set({ favOnly: false }); }));
+      if (s.excerptOnly) cond.appendChild(chip('只看摘录', function () { APP.set({ excerptOnly: false }); }));
+      if (s.q.trim()) cond.appendChild(chip('“' + s.q.trim() + '”', function () { APP.clear(); }));
+
+      var cnt = document.createElement('span');
+      cnt.className = 'cnt';
+      cnt.textContent = APP.list.length + ' / ' + APP.entries.length;
+      cond.appendChild(cnt);
+
+      var clr = document.createElement('button');
+      clr.className = 'clear';
+      clr.textContent = '清空';
+      clr.onclick = function () { APP.clear(); };
+      cond.appendChild(clr);
+    }
+
+    document.getElementById('filterBtn').classList.toggle('on', APP.filterCount() > 0);
+
+    /* 抽屉内状态 */
+    Array.prototype.forEach.call(document.querySelectorAll('#catGrid .cat-cell'), function (b) {
+      b.classList.toggle('on', (b.dataset.cat || '') === s.cat);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#segType button'), function (b) {
+      var on = b.dataset.t === 'exc' ? s.excerptOnly : !s.excerptOnly;
+      b.classList.toggle('on', on);
+    });
+    document.getElementById('favTg').classList.toggle('on', s.favOnly);
+    document.getElementById('viewTg').classList.toggle('on', s.view === 'list');
+    document.getElementById('themeTg').classList.toggle('on', !document.documentElement.classList.contains('light'));
+    document.getElementById('sheetCount').textContent = APP.list.length + ' / ' + APP.entries.length;
+
+    if (s.view === 'list') APP.renderList();
+  }
+
+  function buildSheet() {
+    var grid = document.getElementById('catGrid');
+
+    var all = document.createElement('button');
+    all.className = 'cat-cell';
+    all.dataset.cat = '';
+    all.innerHTML = '<span>全部</span><span class="n">' + APP.entries.length + '</span>';
+    all.onclick = function () { APP.set({ cat: '' }); };
+    grid.appendChild(all);
+
+    APP.cats.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'cat-cell';
+      b.dataset.cat = c;
+      b.innerHTML = '<span>' + APP.esc(c) + '</span><span class="n">' + APP.counts[c] + '</span>';
+      b.onclick = function () { APP.set({ cat: c }); };
+      grid.appendChild(b);
+    });
+  }
+
+  APP.onChange = sync;
+  APP.load().then(function () {
+    excTotal = APP.entries.filter(function (e) { return e.is_excerpt; }).length;
+    document.querySelector('#segType [data-t="exc"]').textContent = '摘录 ' + excTotal;
+    buildSheet();
+    APP.bind();
+    APP.bindSearch(false);
+    sync();
+    if (location.search.indexOf('demo') >= 0) APP.set({ cat: '心态' });
+  });
+
+  document.querySelector('#segType [data-t="all"]').onclick = function () { APP.set({ excerptOnly: false }); };
+  document.querySelector('#segType [data-t="exc"]').onclick = function () { APP.set({ excerptOnly: true }); };
+  document.getElementById('favRow').onclick = function () { APP.set({ favOnly: !APP.state.favOnly }); };
+  document.getElementById('viewRow').onclick = function () {
+    APP.set({ view: APP.state.view === 'list' ? 'card' : 'list' });
+  };
+  document.getElementById('themeRow').onclick = function () {
+    var light = !document.documentElement.classList.contains('light');
+    document.documentElement.classList.toggle('light', light);
+    localStorage.setItem('sq2-theme', light ? 'light' : 'dark');
+    sync();
+  };
+  document.getElementById('clearAll').onclick = function () { APP.clear(); };
+})();
+</script>
+</body>
+</html>

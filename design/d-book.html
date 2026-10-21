@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>方案 D · 书页</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<link rel="stylesheet" href="base.css">
+<style>
+/* ============ D · 书页：像翻一本纸书 ============ */
+html { --desk: #0a0a0a; --paper: #161616; }
+html.light { --desk: #ededed; --paper: #ffffff; }
+
+body { background: var(--desk); }
+
+.desk {
+  height: 100vh;
+  padding: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.paper {
+  width: 100%;
+  max-width: 660px;
+  height: 100%;
+  max-height: 860px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 40px 58px 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+.run {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: .3em;
+  color: var(--text3);
+  text-transform: uppercase;
+}
+.run .cat { letter-spacing: .12em; }
+
+.rule { height: 1px; background: var(--line); margin: 14px 0 0; }
+.rule.double { margin-top: 3px; }
+
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 0;
+}
+.page .inner { margin: auto 0; }
+.page .date {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .18em;
+  color: var(--text3);
+  margin-bottom: 30px;
+}
+.page .text {
+  font-size: 18px;
+  line-height: 2.15;
+  letter-spacing: .02em;
+  text-indent: 2em;
+  text-align: justify;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.page.turn .text { animation: turn .32s ease both; }
+@keyframes turn {
+  from { opacity: 0; transform: translateX(14px); filter: blur(1px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+.folio {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+}
+.folio .num {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .2em;
+  color: var(--text3);
+}
+.folio .left { display: flex; gap: 18px; }
+.folio .right { display: flex; gap: 18px; }
+
+.theme-btn {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  z-index: 5;
+}
+
+.zone {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 10%;
+  cursor: pointer;
+  z-index: 3;
+}
+.zone.l { left: 0; }
+.zone.r { right: 0; }
+.zone::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 42px;
+  background: var(--text3);
+  opacity: 0;
+  transition: opacity .2s;
+}
+.zone.l::after { left: 50%; }
+.zone.r::after { right: 50%; }
+.zone:hover::after { opacity: .5; }
+
+@media (max-width: 620px) {
+  .desk { padding: 0; }
+  .paper { border: 0; max-height: none; padding: 30px 24px 18px; }
+  .page .text { font-size: 16.5px; line-height: 2.05; }
+  .theme-btn { top: 6px; right: 10px; }
+  .folio { padding-top: 12px; }
+  .folio .left, .folio .right { gap: 14px; }
+}
+</style>
+</head>
+<body>
+
+<div class="desk">
+  <button class="tbtn theme-btn" id="themeBtn">夜</button>
+
+  <div class="paper">
+    <div class="run">
+      <span>抒情簿</span>
+      <span class="cat" id="cat"></span>
+    </div>
+    <div class="rule"></div>
+    <div class="rule double"></div>
+
+    <div class="page" id="page">
+      <div class="inner">
+        <div class="date" id="date"></div>
+        <p class="text" id="text"></p>
+      </div>
+    </div>
+
+    <div class="rule"></div>
+    <div class="folio">
+      <div class="left">
+        <button class="tbtn" id="prev">上一条</button>
+        <button class="tbtn" id="fav">收藏</button>
+      </div>
+      <span class="num" id="folio"></span>
+      <div class="right">
+        <button class="tbtn" id="random">随机</button>
+        <button class="tbtn" id="next">下一条</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="zone l" id="zoneL"></div>
+  <div class="zone r" id="zoneR"></div>
+</div>
+
+<script src="base.js"></script>
+<script>
+(function () {
+  SQ.initTheme(true);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var list = [], i = 0;
+
+  SQ.load().then(function () {
+    list = SQ.entries.slice();
+    i = Math.floor(Math.random() * list.length);
+    $('themeBtn').textContent = document.documentElement.classList.contains('light') ? '昼' : '夜';
+    render();
+  });
+
+  function render() {
+    var e = list[i];
+    if (!e) return;
+    $('cat').textContent = e.categories[0] || (e.is_excerpt ? '摘录' : '');
+    $('date').textContent = (e.date || '未标注') + '　·　#' + SQ.pad(e.id);
+    $('text').textContent = e.content;
+    $('folio').textContent = SQ.pad(i + 1) + ' / ' + list.length;
+
+    var faved = SQ.isFav(e.id);
+    $('fav').textContent = faved ? '已收藏' : '收藏';
+    $('fav').classList.toggle('on', faved);
+
+    var page = $('page');
+    page.classList.remove('turn');
+    void page.offsetWidth;
+    page.classList.add('turn');
+    page.scrollTop = 0;
+  }
+
+  function go(n) {
+    i = (n + list.length) % list.length;
+    render();
+  }
+
+  $('prev').onclick = function () { go(i - 1); };
+  $('next').onclick = function () { go(i + 1); };
+  $('random').onclick = function () { i = Math.floor(Math.random() * list.length); render(); };
+  $('fav').onclick = function () { var e = list[i]; if (e) { SQ.toggleFav(e.id); render(); } };
+  $('zoneL').onclick = function () { go(i - 1); };
+  $('zoneR').onclick = function () { go(i + 1); };
+
+  $('themeBtn').onclick = function () {
+    var light = SQ.toggleTheme();
+    this.textContent = light ? '昼' : '夜';
+  };
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') go(i - 1);
+    if (e.key === 'ArrowRight') go(i + 1);
+    if (e.key === ' ') { e.preventDefault(); i = Math.floor(Math.random() * list.length); render(); }
+    if (e.key === 'f' || e.key === 'F') $('fav').click();
+  });
+})();
+</script>
+</body>
+</html>

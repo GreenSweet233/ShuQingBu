@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>顶部简化 · 三个方案</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<script>
+(function () {
+  if (localStorage.getItem('sq2-theme') === 'light') document.documentElement.classList.add('light');
+})();
+</script>
+<link rel="stylesheet" href="app.css">
+<style>
+/* 覆盖 app.css 里的应用外壳，对比页需要正常滚动 */
+body {
+  display: block;
+  height: auto;
+  min-height: 100%;
+  overflow: auto;
+  padding: 40px 32px 70px;
+}
+.top {
+  max-width: 1400px;
+  margin: 0 auto 30px;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+.title { font-size: 20px; font-weight: 400; letter-spacing: .2em; }
+.note {
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.9;
+  color: var(--text2);
+  max-width: 560px;
+  letter-spacing: .04em;
+}
+.ctrl { margin-left: auto; }
+
+.grid {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 22px;
+}
+/* 不要用 .card，会和 app.css 里的正文卡片冲突 */
+.cell { display: flex; flex-direction: column; gap: 12px; }
+.frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 390 / 844;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  transition: border-color .2s;
+}
+.frame:hover { border-color: var(--text2); }
+.frame iframe {
+  position: absolute;
+  top: 0; left: 0;
+  width: 390px;
+  height: 844px;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.cap { display: flex; align-items: baseline; gap: 10px; }
+.cap b { font-family: inherit; font-size: 13px; font-weight: 500; letter-spacing: .12em; }
+.cap span { font-size: 9px; color: var(--text3); letter-spacing: .1em; }
+.desc { font-size: 11px; line-height: 1.85; color: var(--text2); letter-spacing: .03em; }
+.open {
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: var(--text3);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+  align-self: flex-start;
+  padding-bottom: 2px;
+}
+.open:hover { color: var(--text); border-bottom-color: var(--text); }
+
+@media (max-width: 1200px) {
+  .grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+}
+@media (max-width: 900px) {
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
+}
+@media (max-width: 560px) {
+  body { padding: 24px 16px 50px; }
+  .grid { grid-template-columns: 1fr; }
+  .title { font-size: 16px; }
+  .ctrl { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="title">顶部简化 · 四个方案</div>
+  <div class="note">同一个正文、同一个底栏，只改页面顶部。左边是现状，右边四个是四种「减」的程度，最后一个是 02 与 03 的合并。</div>
+  <div class="ctrl"><button class="sbtn" id="themeBtn">夜</button></div>
+</div>
+
+<div class="grid">
+  <figure class="cell" style="margin:0">
+    <div class="frame"><iframe src="../index.html" loading="lazy" title="现状"></iframe></div>
+    <div class="cap"><b>已上线</b><span>BASE</span></div>
+    <div class="desc">这就是现在的正式页面（方案 04，未含页头淡出）。</div>
+    <a class="open" href="../index.html" target="_blank">打开 →</a>
+  </figure>
+
+  <figure class="cell" style="margin:0">
+    <div class="frame"><iframe src="s1-merge.html" loading="lazy" title="方案1"></iframe></div>
+    <div class="cap"><b>只合并按钮</b><span>01</span></div>
+    <div class="desc">5 个按钮并成「筛选」「更多」，分类条原样保留。改动最小。</div>
+    <a class="open" href="s1-merge.html" target="_blank">打开 →</a>
+  </figure>
+
+  <figure class="cell" style="margin:0">
+    <div class="frame"><iframe src="s2-filters.html?demo=1" loading="lazy" title="方案2"></iframe></div>
+    <div class="cap"><b>筛选即状态</b><span>02</span></div>
+    <div class="desc">分类条整条拿掉，选过的条件才以小标签出现，计数跟着标签走。<br>预览里已预选「心态」，看的就是筛选后的样子。</div>
+    <a class="open" href="s2-filters.html" target="_blank">打开 →</a>
+  </figure>
+
+  <figure class="cell" style="margin:0">
+    <div class="frame"><iframe src="s3-minimal.html?demo=1" loading="lazy" title="方案3"></iframe></div>
+    <div class="cap"><b>只剩搜索</b><span>03</span></div>
+    <div class="desc">顶部只有标题、搜索、一个「⋯」。搜索自动切列表，读长文时页头淡出。<br>同样预选「心态」，只留一行极淡的状态。</div>
+    <a class="open" href="s3-minimal.html" target="_blank">打开 →</a>
+  </figure>
+
+  <figure class="cell" style="margin:0">
+    <div class="frame"><iframe src="s4-hybrid.html?demo=1" loading="lazy" title="方案4"></iframe></div>
+    <div class="cap"><b>02 + 03 混合</b><span>04</span></div>
+    <div class="desc">顶部与标签行用 02 的，搜索自动进列表、页头淡出用 03 的。<br>读完一句想找下一句时最顺手。</div>
+    <a class="open" href="s4-hybrid.html" target="_blank">打开 →</a>
+  </figure>
+</div>
+
+<script>
+(function () {
+  function fit() {
+    var frames = document.querySelectorAll('.frame');
+    for (var i = 0; i < frames.length; i++) {
+      var f = frames[i];
+      var ifr = f.querySelector('iframe');
+      if (!ifr) continue;
+      ifr.style.transform = 'scale(' + (f.clientWidth / 390) + ')';
+    }
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+  fit();
+  setTimeout(fit, 300);
+
+  var btn = document.getElementById('themeBtn');
+  btn.textContent = document.documentElement.classList.contains('light') ? '昼' : '夜';
+  btn.onclick = function () {
+    var light = !document.documentElement.classList.contains('light');
+    document.documentElement.classList.toggle('light', light);
+    localStorage.setItem('sq2-theme', light ? 'light' : 'dark');
+    btn.textContent = light ? '昼' : '夜';
+    /* 现状页用的是另一套主题键，这里只刷新三个方案 */
+    Array.prototype.forEach.call(document.querySelectorAll('iframe'), function (f, i) {
+      if (i === 0) return;
+      f.setAttribute('src', f.getAttribute('src'));
+    });
+    setTimeout(fit, 200);
+  };
+})();
+</script>
+</body>
+</html>

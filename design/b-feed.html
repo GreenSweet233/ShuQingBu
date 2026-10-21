@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>方案 B · 流</title>
+<link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
+<link rel="stylesheet" href="base.css">
+<style>
+/* ============ B · 流：一屏多条，滑着看 ============ */
+.shell { max-width: 760px; margin: 0 auto; padding: 0 28px 120px; }
+
+.sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  padding: 26px 0 0;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: .4em;
+  white-space: nowrap;
+}
+.search { flex: 1; min-width: 0; }
+.search input {
+  width: 100%;
+  font-size: 13px;
+  padding: 4px 0;
+  color: var(--text);
+}
+.search input::placeholder { color: var(--text3); letter-spacing: .06em; }
+.count {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+.icon-btn {
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: .1em;
+  color: var(--text2);
+  white-space: nowrap;
+}
+.icon-btn:hover { color: var(--text); }
+
+.chips {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 12px 0;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--text3);
+  padding-bottom: 2px;
+  border-bottom: 1px solid transparent;
+  transition: color .2s;
+}
+.chip:hover { color: var(--text2); }
+.chip.on { color: var(--text); border-bottom-color: var(--text); }
+.chip .n { font-family: var(--mono); font-size: 9px; opacity: .6; margin-left: 3px; }
+
+/* 条目 */
+.item {
+  position: relative;
+  padding: 30px 0 28px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  transition: background .2s;
+}
+.item:hover { background: linear-gradient(to right, transparent, var(--surface), transparent); }
+.item .top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  color: var(--text3);
+}
+.item .top .save {
+  margin-left: auto;
+  font-family: var(--sans);
+  letter-spacing: .1em;
+  color: var(--text3);
+  transition: color .2s;
+}
+.item .top .save:hover { color: var(--text); }
+.item .top .save.on { color: var(--text); }
+.item .top .save.on::before { content: "· "; }
+
+.body {
+  font-size: 15.5px;
+  line-height: 1.95;
+  letter-spacing: .02em;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.item.open .body { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.item .more {
+  margin-top: 10px;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: var(--text3);
+}
+.item.open .more { display: none; }
+
+.foot {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: .06em;
+  color: var(--text3);
+}
+.foot .tag::before { content: "·"; margin-right: 6px; }
+.foot .tag:first-child::before { content: ""; margin: 0; }
+
+.sentinel { height: 60px; }
+.empty {
+  padding: 80px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text2);
+  letter-spacing: .1em;
+}
+
+@media (max-width: 560px) {
+  .shell { padding: 0 20px 90px; }
+  .sticky { padding-top: 18px; }
+  .bar { gap: 12px; }
+  .brand { font-size: 11px; letter-spacing: .3em; }
+  .body { font-size: 15px; line-height: 1.9; }
+  .item { padding: 24px 0 22px; }
+}
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <div class="sticky">
+    <div class="bar">
+      <span class="brand">抒情簿</span>
+      <div class="search"><input id="q" placeholder="搜索"></div>
+      <span class="count" id="count"></span>
+      <button class="icon-btn" id="themeBtn">夜</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <main id="feed"></main>
+  <div class="sentinel" id="sentinel"></div>
+</div>
+
+<script src="base.js"></script>
+<script>
+(function () {
+  SQ.initTheme(false);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var items = [], shown = 0, cat = '', q = '', openId = null;
+  var CHUNK = 40;
+
+  SQ.load().then(function () {
+    buildChips();
+    apply();
+    $('themeBtn').textContent = document.documentElement.classList.contains('light') ? '昼' : '夜';
+  });
+
+  function buildChips() {
+    var box = $('chips');
+    box.innerHTML = '';
+    var all = document.createElement('button');
+    all.className = 'chip on';
+    all.dataset.cat = '';
+    all.innerHTML = '全部<span class="n">' + SQ.entries.length + '</span>';
+    box.appendChild(all);
+
+    SQ.cats.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'chip';
+      b.dataset.cat = c;
+      b.innerHTML = SQ.esc(c) + '<span class="n">' + SQ.counts[c] + '</span>';
+      box.appendChild(b);
+    });
+
+    box.addEventListener('click', function (e) {
+      var chip = e.target.closest('.chip');
+      if (!chip) return;
+      cat = chip.dataset.cat;
+      Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('on'); });
+      chip.classList.add('on');
+      apply();
+    });
+  }
+
+  function apply() {
+    var kw = q.trim().toLowerCase();
+    items = SQ.entries.filter(function (e) {
+      if (cat && e.categories.indexOf(cat) < 0) return false;
+      if (kw && e.content.toLowerCase().indexOf(kw) < 0) return false;
+      return true;
+    });
+    shown = 0;
+    openId = null;
+    $('feed').innerHTML = '';
+    $('count').textContent = items.length === SQ.entries.length
+      ? SQ.entries.length + ' 条'
+      : items.length + ' / ' + SQ.entries.length;
+    append();
+  }
+
+  function append() {
+    var feed = $('feed');
+    var slice = items.slice(shown, shown + CHUNK);
+    shown += slice.length;
+
+    var html = '';
+    slice.forEach(function (e) {
+      var faved = SQ.isFav(e.id);
+      var tags = (e.categories || []).map(function (c) { return '<span class="tag">' + SQ.esc(c) + '</span>'; }).join('');
+      html += '<article class="item' + (openId === e.id ? ' open' : '') + '" data-id="' + e.id + '">' +
+        '<div class="top"><span>' + SQ.pad(e.id) + '</span><span>' + (e.date || '—') + '</span>' +
+        '<span class="save' + (faved ? ' on' : '') + '" data-fav="' + e.id + '">' + (faved ? '已收集' : '收集') + '</span></div>' +
+        '<p class="body">' + SQ.esc(e.content) + '</p>' +
+        '<div class="more">展开</div>' +
+        '<div class="foot">' + tags + '</div>' +
+        '</article>';
+    });
+
+    if (!items.length) {
+      feed.innerHTML = '<div class="empty">没有匹配的条目</div>';
+      return;
+    }
+    feed.insertAdjacentHTML('beforeend', html);
+  }
+
+  $('feed').addEventListener('click', function (e) {
+    var fav = e.target.closest('[data-fav]');
+    if (fav) {
+      e.stopPropagation();
+      var id = Number(fav.dataset.fav);
+      var on = SQ.toggleFav(id);
+      fav.textContent = on ? '已收集' : '收集';
+      fav.classList.toggle('on', on);
+      return;
+    }
+    var item = e.target.closest('.item');
+    if (!item) return;
+    var open = item.classList.toggle('open');
+    openId = open ? Number(item.dataset.id) : null;
+  });
+
+  $('q').addEventListener('input', function () {
+    q = this.value;
+    clearTimeout(window.__t);
+    window.__t = setTimeout(apply, 140);
+  });
+
+  var io = new IntersectionObserver(function (entries) {
+    if (entries[0].isIntersecting && shown < items.length) append();
+  }, { rootMargin: '600px' });
+  io.observe($('sentinel'));
+
+  $('themeBtn').onclick = function () {
+    var light = SQ.toggleTheme();
+    this.textContent = light ? '昼' : '夜';
+  };
+})();
+</script>
+</body>
+</html>
