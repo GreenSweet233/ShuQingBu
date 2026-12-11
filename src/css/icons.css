@@ -1,0 +1,38 @@
+/* ==========================================================================
+   图标基础样式（三张页面共用）
+   图标本体是内联在 HTML 里的 <symbol> 精灵，这里只管渲染参数。
+   统一 24×24 网格、1.75 描边、圆头圆角，和整体的细线语言一致。
+   颜色一律 currentColor，跟随所在按钮的层级，不引入新色。
+   ========================================================================== */
+
+/* 精灵本身不占位；display:none 不影响 <symbol> 被 <use> 引用 */
+.icon-sprite {
+  display: none;
+}
+
+.ico {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* 小号：用在文字链接、列表标签这类紧贴小字的地方 */
+.ico.xs {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.9;
+}
+
+/* 图标按钮：只留图标时，用这个类把触控框撑到 44×44 */
+.icon-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

@@ -1,0 +1,81 @@
+/* ==========================================================================
+   开源中文字体（SIL Open Font License 1.1，可免费商用）
+   - Noto Sans SC   思源黑体      Google / Adobe
+   - Noto Serif SC  思源宋体      Google / Adobe
+   - LXGW WenKai    霞鹜文楷      LXGW（基于 Klee One）
+   字体文件已按 GB2312 + 本项目语料子集化，只保留 7555 个字符，
+   单个文件 1.0~1.6MB。三套都列在 sw.js 的预缓存里，所以首次安装
+   会一次性缓存约 3.7MB（离线也能随时换字体），之后切换不再联网。
+   许可证全文见 assets/fonts/LICENSE-OFL-*.txt
+   ========================================================================== */
+
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("../../assets/fonts/noto-sans-sc.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Serif SC";
+  src: url("../../assets/fonts/noto-serif-sc.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "LXGW WenKai";
+  src: url("../../assets/fonts/lxgw-wenkai.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- 字体档位 ---------- */
+/* 默认黑体：无衬线在小字号下笔画更均匀，屏幕阅读最省力 */
+html {
+  --font: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+html.font-sans {
+  --font: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+html.font-serif {
+  --font: "Noto Serif SC", "SimSun", "宋体", "STSong", serif;
+}
+html.font-kai {
+  --font: "LXGW WenKai", "KaiTi", "楷体", "STKaiti", serif;
+}
+html.font-system {
+  --font: "SimSun", "宋体", "STSong", serif;
+}
+
+/* ---------- 视觉尺寸补偿 ---------- */
+/* 同样字号下，宋体比黑体显瘦、楷体更瘦，所以按字形骨感逐级放大半档，
+   让三种字体在切换时看起来体量接近，不会一换字就觉得「变小了」。 */
+html.font-serif .card .content { font-size: 17.5px; }
+html.font-kai .card .content { font-size: 18px; letter-spacing: .02em; }
+
+@media (max-width: 480px) {
+  html.font-serif .card .content { font-size: 16.5px; }
+  html.font-kai .card .content { font-size: 17px; }
+}
+
+/* ---------- 抽屉里的字体预览 ---------- */
+.font-preview {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--text2);
+  letter-spacing: .02em;
+}
+
+.font-note {
+  font-size: 11.5px;
+  color: var(--text2);
+  letter-spacing: .02em;
+}

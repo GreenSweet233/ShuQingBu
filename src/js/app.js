@@ -148,6 +148,52 @@ function toggleAnim() {
   showToast(animEnabled ? '已开启翻页动画' : '已关闭翻页动画');
 }
 
+
+/* ================= 字体 ================= */
+const FONT_CLASSES = ['font-sans', 'font-serif', 'font-kai', 'font-system'];
+let currentFont = 'sans';
+
+function initFont() {
+  const saved = localStorage.getItem('shuqingbu-font');
+  currentFont = ['sans', 'serif', 'kai', 'system'].includes(saved) ? saved : 'sans';
+  applyFontClass();
+  updateFontUI();
+}
+
+function applyFontClass() {
+  FONT_CLASSES.forEach(c => document.documentElement.classList.remove(c));
+  document.documentElement.classList.add('font-' + currentFont);
+}
+
+function updateFontUI() {
+  document.querySelectorAll('#segFont [data-f]').forEach(b => {
+    b.classList.toggle('on', b.dataset.f === currentFont);
+  });
+  const preview = $('fontPreview');
+  if (preview) preview.style.fontFamily = fontStackOf(currentFont);
+}
+
+function fontStackOf(key) {
+  switch (key) {
+    case 'serif': return '"Noto Serif SC", "SimSun", "宋体", serif';
+    case 'kai': return '"LXGW WenKai", "KaiTi", "楷体", serif';
+    case 'system': return '"SimSun", "宋体", "STSong", serif';
+    default: return '"Noto Sans SC", "Microsoft YaHei", sans-serif';
+  }
+}
+
+function setFont(key) {
+  if (!['sans', 'serif', 'kai', 'system'].includes(key)) return;
+  currentFont = key;
+  localStorage.setItem('shuqingbu-font', key);
+  applyFontClass();
+  updateFontUI();
+  showToast(FONT_LABEL[key] + '字体');
+}
+
+const FONT_LABEL = { sans: '黑体（思源黑体）', serif: '宋体（思源宋体）', kai: '楷体（霞鹜文楷）', system: '系统宋体' };
+
+
 /* ================= 筛选 ================= */
 function hasFilters() {
   return !!(currentCategory || favFilter || excerptFilter || searchQuery.trim());
@@ -274,6 +320,7 @@ function syncSheet() {
   if (favTg) favTg.classList.toggle('active', favFilter);
 
   updateAnimUI();
+  updateFontUI();
 
   const viewTg = $('viewTg');
   if (viewTg) viewTg.classList.toggle('active', isListView);
@@ -330,7 +377,10 @@ function updateFavBtn() {
   if (!btn) return;
   const entry = currentFiltered[currentIndex];
   const on = entry && favorites.has(entry.id);
-  btn.textContent = on ? '已收集' : '收集';
+  const label = $('favLabel');
+  if (label) label.textContent = on ? '已收集' : '收集';
+  const use = btn.querySelector('use');
+  if (use) use.setAttribute('href', on ? '#i-star-fill' : '#i-star');
   btn.className = on ? 'action-btn faved' : 'action-btn';
 }
 
@@ -346,7 +396,9 @@ function renderList() {
       '<div class="item-date">#' + e.id + ' · ' + (e.date || '无日期') + excerpt + '</div>' +
       '<div>' + escHtml(text) + '</div>' +
       '<div class="item-cats">' + cats + '</div>' +
-      '<span class="item-fav' + (faved ? ' on' : '') + '" data-fav="' + e.id + '">' + (faved ? '已收集' : '收') + '</span>' +
+      '<span class="item-fav' + (faved ? ' on' : '') + '" data-fav="' + e.id + '">' +
+        '<svg class="ico xs" aria-hidden="true"><use href="' + (faved ? '#i-star-fill' : '#i-star') + '"/></svg>' +
+        '<span>' + (faved ? '已收集' : '收') + '</span></span>' +
       '</div>';
   }).join('');
 
@@ -529,6 +581,10 @@ function bindEvents() {
   $('animItem').onclick = toggleAnim;
   $('keepPositionItem').onclick = toggleKeepPosition;
 
+  document.querySelectorAll('#segFont [data-f]').forEach(b => {
+    b.onclick = () => setFont(b.dataset.f);
+  });
+
   document.querySelector('#segType [data-t="all"]').onclick = () => { excerptFilter = false; applyFilters(); saveReadingPosition(); };
   document.querySelector('#segType [data-t="exc"]').onclick = () => { excerptFilter = true; applyFilters(); saveReadingPosition(); };
 
@@ -539,6 +595,7 @@ function bindEvents() {
   };
 
   $('catPageRow').onclick = () => { window.location.href = 'categories.html'; };
+  $('sentimentRow').onclick = () => { window.location.href = 'sentiment.html'; };
   $('exportItem').onclick = async () => { await exportFavorites(); closeSheet(); };
   $('importItem').onclick = async () => { await importFavorites(); closeSheet(); };
   $('clearPositionItem').onclick = () => {
@@ -660,6 +717,7 @@ async function init() {
 
     initKeepPosition();
     initAnim();
+    initFont();
     buildCatGrid();
 
     /* 从分类页返回 */
@@ -675,8 +733,12 @@ async function init() {
 
     applyFilters();
 
+    /* 从情感词典跳入：定位到指定条目 */
+    const focusId = parseInt(localStorage.getItem('focus-entry') || '', 10);
     const position = keepReadingPosition ? loadReadingPosition() : null;
-    if (position && position.entryId) {
+    if (focusId && jumpTo(focusId)) {
+      localStorage.removeItem('focus-entry');
+    } else if (position && position.entryId) {
       if (!fromCategories && position.category) {
         currentCategory = entries.some(e => e.categories.includes(position.category)) ? position.category : '';
       }

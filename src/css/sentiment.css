@@ -1,0 +1,215 @@
+:root {
+  /* 色板与 style.css 保持一致，见那里的注释 */
+  --font: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "SimSun", serif;
+  --bg: #121212;
+  --surface: #1a1a1a;
+  --text: #d9d9d9;
+  --text2: #a0a0a0;
+  --line: #343434;
+}
+.light {
+  --bg: #f2f2f2;
+  --surface: #ffffff;
+  --text: #1a1a1a;
+  --text2: #5f5f5f;
+  --line: #dcdcdc;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html {
+  height: 100%;
+  background: var(--bg);
+  transition: background-color .3s ease;
+}
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; }
+button:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+
+/* ===== 页头 ===== */
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 30px 24px 0;
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+}
+header h1 {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: .3em;
+  color: var(--text);
+}
+.back-btn {
+  /* 触控目标不小于 44px，视觉上仍是细下划线的一行字 */
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  color: var(--text2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.back-btn .ico { width: 16px; height: 16px; }
+.back-btn:hover { color: var(--text); }
+
+/* ===== 说明行 ===== */
+.lede {
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 14px 24px 0;
+  font-size: 12.5px;
+  line-height: 1.9;
+  letter-spacing: .02em;
+  color: var(--text2);
+}
+
+/* ===== 视图切换 ===== */
+.tabs {
+  display: flex;
+  gap: 22px;
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 22px 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tab {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  margin-bottom: -1px;
+  padding: 0 0 9px;
+  font-size: 13px;
+  letter-spacing: .1em;
+  color: var(--text2);
+  cursor: pointer;
+  transition: color .2s ease, border-color .2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tab:hover { color: var(--text); }
+.tab.on { color: var(--text); border-bottom-color: var(--text); }
+
+/* ===== 正文 ===== */
+.main-area {
+  flex: 1;
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 4px 24px 80px;
+}
+
+.tier-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 30px 0 9px;
+}
+.tier-name {
+  font-size: 12.5px;
+  letter-spacing: .18em;
+  color: var(--text);
+}
+.tier-num {
+  font-size: 11.5px;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+
+.word {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 10px;
+  row-gap: 5px;
+  width: 100%;
+  padding: 13px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.word-name {
+  font-size: 15px;
+  letter-spacing: .02em;
+  color: var(--text);
+  transition: opacity .2s ease;
+}
+.word:hover .word-name { opacity: .55; }
+.word-count {
+  font-size: 11.5px;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+  align-self: center;
+}
+.word-eg {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry {
+  display: block;
+  width: 100%;
+  padding: 17px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 7px;
+  font-size: 11.5px;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.entry-txt {
+  font-size: 14px;
+  line-height: 1.95;
+  letter-spacing: .02em;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: opacity .2s ease;
+}
+.entry:hover .entry-txt { opacity: .6; }
+
+.empty {
+  padding: 70px 0;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: .04em;
+  color: var(--text2);
+}
+
+@media (max-width: 520px) {
+  header, .lede, .tabs, .main-area { padding-left: 18px; padding-right: 18px; }
+}

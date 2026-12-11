@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0d">
+<title>抒情簿 - 情感词典</title>
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+<script>
+(function() {
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme === 'light') {
+    document.documentElement.classList.add('light');
+    document.querySelector('meta[name="theme-color"]').content = '#ffffff';
+  }
+  const savedFont = localStorage.getItem('shuqingbu-font');
+  if (savedFont) document.documentElement.classList.add('font-' + savedFont);
+})();
+</script>
+<link rel="stylesheet" href="src/css/fonts.css?v=1">
+<link rel="stylesheet" href="src/css/icons.css?v=1">
+<link rel="stylesheet" href="src/css/sentiment.css?v=4">
+</head>
+<body>
+<!-- 图标精灵：内联进文档，<use> 才能继承 currentColor -->
+<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <!-- 统一 24×24 描边图标：stroke 1.75、圆头圆角，和整体的细线语言一致 -->
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M14.5 5 8 12l6.5 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 5 16 12l-6.5 7"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24">
+    <path d="M3 7h3.4c1.2 0 2.3.5 3.1 1.5l5 5.9c.8 1 1.9 1.5 3.1 1.5H21"/>
+    <path d="M3 17h3.4c1.2 0 2.3-.5 3.1-1.5l5-5.9c.8-1 1.9-1.5 3.1-1.5H21"/>
+    <path d="M18 4.3 21 7.3l-3 3M18 13.7l3 3-3 3"/>
+  </symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.7 2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.72l-5.1 2.68.97-5.68L3.75 9.7l5.7-.83L12 3.7Z"/></symbol>
+  <symbol id="i-star-fill" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 3.7 2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.72l-5.1 2.68.97-5.68L3.75 9.7l5.7-.83L12 3.7Z"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3.5 5h17l-6.6 7.8v6.1l-3.8-2.3v-3.8L3.5 5Z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24">
+    <path d="M8.5 6h12M8.5 12h12M8.5 18h12"/>
+    <path d="M4.4 6h.01M4.4 12h.01M4.4 18h.01" stroke-width="2.6"/>
+  </symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5 8.6 8.6 0 1 0 20.5 14.4Z"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24">
+    <path d="M12 6.6C10.5 5.6 8.6 5 6.6 5H4v13.4h2.6c2 0 3.9.6 5.4 1.6"/>
+    <path d="M12 6.6c1.5-1 3.4-1.6 5.4-1.6H20v13.4h-2.6c-2 0-3.9.6-5.4 1.6"/>
+    <path d="M12 6.6V20"/>
+  </symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.8 4h10.4v16.2L12 16.4l-5.2 3.8V4Z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.6V4.2M8 8.2l4-4 4 4M4.5 19.5h15"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.2v11.4M8 11.6l4 4 4-4M4.5 19.5h15"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24">
+    <path d="M4 7h16M9.6 7V4.7h4.8V7M6.6 7l.9 12.3h9l.9-12.3"/>
+    <path d="M10.3 10.6v5.8M13.7 10.6v5.8" stroke-width="1.4"/>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.8 4.2a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 0 1 0-13.2ZM15.8 15.8 20.5 20.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.2 6.2l11.6 11.6M17.8 6.2 6.2 17.8"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24">
+    <path d="M3.8 5.2A1.6 1.6 0 0 1 5.4 3.6h5.2v16.8H5.4a1.6 1.6 0 0 1-1.6-1.6V5.2Z"/>
+    <path d="M20.2 5.2a1.6 1.6 0 0 0-1.6-1.6h-5.2v16.8h5.2a1.6 1.6 0 0 0 1.6-1.6V5.2Z"/>
+  </symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4.2 4.2h6v6h-6zM13.8 4.2h6v6h-6zM4.2 13.8h6v6h-6zM13.8 13.8h6v6h-6z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24">
+    <path d="M12 15.1a3.1 3.1 0 1 0 0-6.2 3.1 3.1 0 0 0 0 6.2Z"/>
+    <path d="M19.2 14.4a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.3a1.9 1.9 0 1 1-3.8 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4a1.9 1.9 0 1 1 0-3.8h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V4a1.9 1.9 0 1 1 3.8 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.3a1.9 1.9 0 1 1 0 3.8h-.2a1.6 1.6 0 0 0-1.5 1Z"/>
+  </symbol>
+  <symbol id="i-db" viewBox="0 0 24 24">
+    <path d="M12 3.6c4 0 7.2 1.1 7.2 2.5S16 8.6 12 8.6 4.8 7.5 4.8 6.1 8 3.6 12 3.6Z"/>
+    <path d="M4.8 6.1v11.8c0 1.4 3.2 2.5 7.2 2.5s7.2-1.1 7.2-2.5V6.1"/>
+    <path d="M4.8 12c0 1.4 3.2 2.5 7.2 2.5s7.2-1.1 7.2-2.5"/>
+  </symbol>
+</svg>
+
+<header>
+  <button class="back-btn" id="backBtn">
+    <svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg><span>返回</span>
+  </button>
+  <h1>情感词典</h1>
+</header>
+
+<div class="lede" id="lede"></div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab on" data-view="dict">
+    <svg class="ico xs" aria-hidden="true"><use href="#i-book"/></svg><span>词典</span>
+  </button>
+  <button class="tab" data-view="bright">
+    <svg class="ico xs" aria-hidden="true"><use href="#i-star"/></svg><span>最明亮</span>
+  </button>
+  <button class="tab" data-view="dark">
+    <svg class="ico xs" aria-hidden="true"><use href="#i-moon"/></svg><span>最沉暗</span>
+  </button>
+</nav>
+
+<div class="main-area" id="view"></div>
+
+<script src="src/js/sentiment.js?v=2"></script>
+</body>
+</html>
