@@ -26,11 +26,14 @@ body {
   font-family: var(--font);
   background: var(--bg);
   color: var(--text);
-  min-height: 100vh;
+  /* 这一页需要纵向滚动，所以只用 100% 高度而不钉死：内容长了照常滚，
+     但高度基数改由 html 决定，不受 100vh 被算大的影响 */
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   -webkit-font-smoothing: antialiased;
 }
+
 button { font-family: inherit; }
 button:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
 

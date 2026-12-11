@@ -17,11 +17,43 @@
   }
   const savedFont = localStorage.getItem('shuqingbu-font');
   if (savedFont) document.documentElement.classList.add('font-' + savedFont);
+
+  /* 应用高度：把 --app-h 写成实际可视高（px），优先级高于 CSS 的 dvh / vh。
+     必须在首帧之前执行，否则底栏会先按 100vh 画出来再跳一下。
+     为什么 CSS 的 dvh 还不够：
+       1. 老安卓 WebView / 老 Chrome 不认 dvh，退回 100vh 会被地址栏撑大；
+       2. 封装成 App 全屏运行时，窗口高度变化常常只触发 visualViewport 的 resize，不触发 window 的。
+     三层抗性：JS 精确值 > dvh > vh，任一层生效底栏都不会被挤出屏幕。 */
+  let lastH = 0;
+  function syncAppHeight() {
+    const vv = window.visualViewport;
+    const h = Math.round(vv ? vv.height : window.innerHeight);
+    if (!h || h === lastH) return;
+    lastH = h;
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+  }
+  syncAppHeight();
+
+  function bindHeight() {
+    syncAppHeight();
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncAppHeight);
+      window.visualViewport.addEventListener('scroll', syncAppHeight);
+    }
+    window.addEventListener('resize', syncAppHeight);
+    window.addEventListener('pageshow', syncAppHeight);
+    window.addEventListener('orientationchange', function () { setTimeout(syncAppHeight, 120); });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindHeight);
+  } else {
+    bindHeight();
+  }
 })();
 </script>
 <link rel="stylesheet" href="src/css/fonts.css?v=1">
 <link rel="stylesheet" href="src/css/icons.css?v=1">
-<link rel="stylesheet" href="src/css/style.css?v=13">
+<link rel="stylesheet" href="src/css/style.css?v=14">
 </head>
 <body>
 

@@ -21,6 +21,8 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 html, body {
+  /* 用 fixed + inset:0 钉在可视区，高度不经过 vh/dvh 单位，
+     移动端把 100vh 算大多少都不会把内容挤出屏幕（详见 style.css 注释） */
   height: 100%;
   overflow: hidden;
   background: var(--bg);
@@ -28,6 +30,8 @@ html, body {
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
 }
+
+body { position: fixed; inset: 0; }
 
 body { display: flex; flex-direction: column; }
 

@@ -150,7 +150,47 @@ Hinting 只针对当时的低 DPI 优化，在现在的屏幕上笔画发虚、�
 
 对照图：[font_compare.png](font_compare.png)
 
-## 七、缓存的坑
+## 七、手机全屏（PWA）下底部按钮被挤出屏幕
+
+**现象**：用 Chrome「添加到主屏幕」封装成 App 打开，底部四个按钮直接掉到屏幕外。
+
+**根因**：`body { height: 100vh }`。移动浏览器的 `100vh` 取的是**地址栏隐藏时的最大视口高**，
+比当前实际可视区大一截（常见 60~120px）。`body` 被撑高后 `flex` 把底栏排到了视口之外，
+而 `html/body { overflow: hidden }` 又让用户滚不下去，于是按钮就「消失」了。
+
+**实测复现**：把 `body` 高度设成 `innerHeight + 100` 后，底栏 `bottom=800` 而屏幕只有 700，**100px 全部在屏外**，与截图一致。
+
+**修法（三层防御，从强到弱）**
+
+| 层 | 做法 | 解决什么 |
+|---|---|---|
+| 1 | `body { position: fixed; inset: 0 }` | **根本不经过 vh/dvh 单位**，高度由浏览器按真实视口算出。主防线 |
+| 2 | `--app-h` 默认 `100vh`，`@supports (height:100dvh)` 升级成 `100dvh` | 首帧与老浏览器的兜底 |
+| 3 | `<head>` 内联脚本用 `visualViewport.height` 写成 `--app-h` 像素值 | 封装 App 全屏时只触发 visualViewport 的 resize，不触发 window 的 |
+
+第 1 层是关键。一开始我只写了 `max-height: var(--app-h)`，但那是**用同一个可能错的值去限制高度本身**；
+实测把 `--app-h` 强行设成 800 时，底栏还是跑到了 800。换成 `position: fixed; inset: 0` 后，
+同样的破坏性测试下底栏稳稳停在 700。
+
+**顺带修掉的三处**
+
+| 位置 | 原来 | 现在 |
+|---|---|---|
+| 抽屉最大高度 | `max-height: 86vh` / `94vh` | `86dvh` / `94dvh`，底部「清空 / 完成」不再被顶出屏幕 |
+| 分类页 | `html, body { height:100% }` + `overflow:hidden` | `body { position: fixed; inset: 0 }` |
+| 情感词典页 | `min-height: 100vh`（长文档可滚动） | `min-height: 100%`，高度基数改由 `html` 决定 |
+| manifest | 只有 `display: standalone`，主题色还是旧值 `#0d0d0d` | 补 `display_override`，主题色对齐新色板 `#121212` |
+
+**回归测试**：8 种视口尺寸（含 280×420、844×390 横屏、1024×768 桌面）× 3 个页面，
+逐项检查 header / 正文卡片 / 底栏 / 抽屉头体尾的 `getBoundingClientRect()`，**溢出 0 处**；
+底部四个按钮全部落在底栏矩形内；无横向滚动条；内部滚动（正文卡片、列表视图、抽屉内容区）均正常。
+
+**兜底验证**：把 `--app-h` 强行设成比视口大 100px 的破坏性测试下，底栏 `bottom` 仍是 700（= 视口），
+不再跟着错误值跑；禁用 JavaScript 只走 CSS 时同样正常。
+
+对照图：[viewport_fix.png](viewport_fix.png)
+
+## 八、缓存的坑
 
 Service Worker 里的 `CORE` 列表写死了带版本号的 URL（`style.css?v=9`）。只改 CSS 不改版本号，旧缓存会一直命中，改了等于没改。这次同步提升了：
 
@@ -162,13 +202,13 @@ CACHE = shuqingbu-v10 -> v11
 
 以后任何 CSS/JS 改动都要一起改这三处，否则用户端看不到。
 
-后续两轮的版本推进（字体、图标）：
+累计版本推进：
 
 ```
-新增 fonts.css?v=1        新增 icons.css?v=1
-style.css       ?v=10 -> 11 -> 12
-categories.css  ?v=6  -> 7  -> 8
-sentiment.css   ?v=2  -> 3  -> 4
-app.js          ?v=11 -> 12 -> 13
-CACHE = shuqingbu-v11 -> v12 -> v13
+新增 fonts.css?v=1    新增 icons.css?v=1
+style.css       ?v=9  -> 10 -> 11 -> 12 -> 13 -> 14
+categories.css  ?v=5  -> 6  -> 7  -> 8  -> 9  -> 10
+sentiment.css   ?v=1  -> 2  -> 3  -> 4  -> 5  -> 6
+app.js          ?v=10 -> 11 -> 12 -> 13
+CACHE = shuqingbu-v10 -> v11 -> v12 -> v13 -> v14 -> v15
 ```
