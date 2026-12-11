@@ -1,4 +1,4 @@
-const CACHE = 'shuqingbu-v13';
+const CACHE = 'shuqingbu-v14';
 const DATA_CACHE = 'shuqingbu-data-v3';
 const CORE = [
   'index.html',
@@ -9,11 +9,11 @@ const CORE = [
   'assets/icons/icon-512.png',
   'src/css/fonts.css?v=1',
   'src/css/icons.css?v=1',
-  'src/css/style.css?v=12',
-  'src/css/categories.css?v=8',
+  'src/css/style.css?v=13',
+  'src/css/categories.css?v=9',
   'src/js/app.js?v=13',
   'src/js/categories.js?v=6',
-  'src/css/sentiment.css?v=4',
+  'src/css/sentiment.css?v=5',
   'src/js/sentiment.js?v=2',
   /* 只预缓存默认字体（黑体）。宋体、楷体在用户切换时按需下载并缓存，
      不切就不用付这 2.7MB 的流量。 */

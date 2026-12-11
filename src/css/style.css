@@ -92,7 +92,11 @@ header h1 {
 .search-ico {
   position: absolute;
   left: 0;
-  bottom: 13px;
+  /* 用 50% + translateY 居中，跟随输入框自身高度。
+     不能用 bottom:13px 这类写死的偏移——换个字体，input 的行盒高度就从 40.67px
+     变成 36px，图标会跟着漂 2.5px。 */
+  top: 50%;
+  transform: translateY(-50%);
   width: 15px;
   height: 15px;
   color: var(--text2);
@@ -459,7 +463,8 @@ header h1 {
 .sheet-head {
   flex: 0 0 auto;
   display: flex;
-  align-items: baseline;
+  /* 右侧是 44px 高的图标按钮，baseline 对齐会让图标比标题高约 2.3px */
+  align-items: center;
   justify-content: space-between;
   padding: 20px 22px 6px;
 }
@@ -508,7 +513,8 @@ header h1 {
 
 .group-head {
   display: flex;
-  align-items: baseline;
+  /* 右侧链接行带图标后比标题高，baseline 会把图标顶上去约 2px */
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;

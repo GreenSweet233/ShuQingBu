@@ -37,7 +37,8 @@ button:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
 /* ===== 页头 ===== */
 header {
   display: flex;
-  align-items: baseline;
+  /* 返回键是 44px 高的图标按钮，baseline 会与标题差约 1px */
+  align-items: center;
   gap: 16px;
   padding: 30px 24px 0;
   width: 100%;
