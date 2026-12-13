@@ -16,12 +16,15 @@
   const WORLD = 8000;
   const MIN_W = 170;
   const MIN_H = 120;
-  const DEFAULT_W = 280;
+  const DEFAULT_W = 320;
   const DEFAULT_H = 200;
-  const MIN_K = 0.3;
+  const MIN_K = 0.1;
   const MAX_K = 2.5;
   const NS = 'http://www.w3.org/2000/svg';
-  const PICK_LIMIT = 80;
+  const PICK_PAGE = 60;
+  const NOTE_MAX = 4000;
+  const NOTE_MAX_H = 220;
+  const HISTORY_MAX = 30;
 
   const canvas = document.getElementById('canvas');
   const world = document.getElementById('world');
@@ -38,6 +41,12 @@
   const linkBar = document.getElementById('linkBar');
   const linkDirBtn = document.getElementById('linkDirBtn');
   const dirBtn = document.getElementById('dirBtn');
+  const undoBtn = document.getElementById('undoBtn');
+  const pkCat = document.getElementById('pkCat');
+  const pkYear = document.getElementById('pkYear');
+  const pkExcerpt = document.getElementById('pkExcerpt');
+  const pkUnused = document.getElementById('pkUnused');
+  const settingsSheet = document.getElementById('settings');
 
   let entries = [];
   let entryMap = new Map();
@@ -58,7 +67,16 @@
   let panBase = null;
   let pinchBase = null;
 
+  const history = [];
+  let pickerCat = '';
+  let pickerYear = '';
+  let pickerExcerpt = false;
+  let pickerUnused = false;
+  let pickerShown = PICK_PAGE;
+  let currentFont = 'sans';
+
   /* ================= 小工具 ================= */
+  function $(id) { return document.getElementById(id); }
   const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function esc(s) {
     return String(s).replace(/[&<>"']/g, c => ESC_MAP[c]);
@@ -103,12 +121,105 @@
     return { x: cx + dx * s, y: cy + dy * s };
   }
 
+  /* 默认宽度：桌面 320，窄屏按画布宽度收一点，但不少于 240 */
+  function defaultCardWidth() {
+    const avail = canvas.clientWidth - 32;
+    return Math.round(clamp(Math.min(DEFAULT_W, avail), 240, DEFAULT_W));
+  }
+
+  /* 让卡片按当前宽度长到能放下全部文字。
+     先把正文临时改成按内容撑高（取消 flex:1 的拉伸），量出自然高度，
+     再加头部、元信息和上下边框；整个过程同步完成，不会闪出超长卡。 */
+  function fitCardHeight(card, el) {
+    if (!card || !el) return;
+    const head = el.querySelector('.zc-head');
+    const body = el.querySelector('.zc-body');
+    const meta = el.querySelector('.zc-meta');
+    const noteWrap = el.querySelector('.zc-note');
+    if (!head || !body) return;
+
+    const prevStyle = body.style.cssText;
+    body.style.flex = '0 0 auto';
+    body.style.height = 'auto';
+    /* 固定预留纵向滚动条宽度，避免“量的时候没滚动条、放进去后出现滚动条”导到少算一行 */
+    body.style.overflowY = 'scroll';
+    const bodyH = body.offsetHeight;
+    body.style.cssText = prevStyle;
+
+    const metaH = meta ? meta.offsetHeight : 0;
+    const noteH = noteWrap && noteWrap.offsetHeight ? noteWrap.offsetHeight : 0;
+    let need = Math.ceil(head.offsetHeight + bodyH + metaH + noteH + 2) + 1;
+    card.h = clamp(need, MIN_H, WORLD - card.y);
+    el.style.height = card.h + 'px';
+
+    /* 兜底：字体/滚动条造成的 1~2 行误差，再补一次 */
+    const diff = body.scrollHeight - body.clientHeight;
+    if (diff > 1) {
+      card.h = clamp(card.h + diff, MIN_H, WORLD - card.y);
+      el.style.height = card.h + 'px';
+    }
+  }
+
   function showToast(msg) {
     if (!toastEl) return;
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastEl._timer);
     toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  /* ================= 撤销 =================
+     每次会改变卡片/连线结构的操作前先存一份快照（只存 cards + links），
+     撤销时整体换回去并重建。视图不动；如果恢复后一张卡都看不见就自动复位。 */
+  function pushHistory(label) {
+    history.push({
+      cards: JSON.parse(JSON.stringify(state.cards)),
+      links: JSON.parse(JSON.stringify(state.links)),
+      zTop: zTop,
+      label: label
+    });
+    if (history.length > HISTORY_MAX) history.shift();
+    updateUndoBtn();
+  }
+
+  function updateUndoBtn() {
+    if (!undoBtn) return;
+    const n = history.length;
+    undoBtn.classList.toggle('off', n === 0);
+    undoBtn.setAttribute('aria-disabled', n === 0 ? 'true' : 'false');
+    undoBtn.title = n ? '撤销：' + history[n - 1].label + '（Ctrl+Z）' : '没有可撤销的操作';
+  }
+
+  function anyCardVisible() {
+    const r = canvas.getBoundingClientRect();
+    const v = state.view;
+    return state.cards.some(c => {
+      const sx = c.x * v.k + v.x;
+      const sy = c.y * v.k + v.y;
+      const ex = (c.x + c.w) * v.k + v.x;
+      const ey = (c.y + c.h) * v.k + v.y;
+      return ex > 0 && sx < r.width && ey > 0 && sy < r.height;
+    });
+  }
+
+  function undo() {
+    const snap = history.pop();
+    if (!snap) {
+      updateUndoBtn();
+      showToast('没有可撤销的操作');
+      return;
+    }
+    state.cards = snap.cards;
+    state.links = snap.links;
+    zTop = Math.max(snap.zTop, state.cards.reduce((m, c) => Math.max(m, c.z || 0), 0));
+    selectedCard = null;
+    selectedLink = null;
+    renderAll();
+    applyView();
+    if (state.cards.length && !anyCardVisible()) fitView();
+    if (isPickerOpen()) renderPicker(false);
+    updateUndoBtn();
+    showToast('已撤销：' + snap.label);
   }
 
   /* ================= 视图（平移 / 缩放） ================= */
@@ -196,11 +307,17 @@
       const x = clamp(Math.round(num(c.x, 120)), 0, WORLD - w);
       const y = clamp(Math.round(num(c.y, 120)), 0, WORLD - h);
       const entryId = parseInt(c.entryId, 10);
+      const note = typeof c.note === 'string' ? c.note.slice(0, NOTE_MAX) : '';
+      /* 有批注但没记开关状态时，默认展开，方便打开就能看到 */
+      const noteOpen = c.noteOpen === true || (c.noteOpen !== false && note !== '');
       cards.push({
         id: id,
         entryId: isNaN(entryId) ? -1 : entryId,
         x: x, y: y, w: w, h: h,
-        z: Math.round(num(c.z, i + 1))
+        z: Math.round(num(c.z, i + 1)),
+        auto: c.auto !== false,
+        note: note,
+        noteOpen: noteOpen
       });
       ids.add(id);
     });
@@ -251,6 +368,7 @@
     head.className = 'zc-head';
     head.innerHTML =
       '<span class="zc-num">#' + (entry ? esc(entry.id) : esc(card.entryId)) + '</span>' +
+      '<button type="button" class="zc-note-btn" aria-label="批注" title="批注">批注</button>' +
       '<button type="button" class="zc-close" aria-label="关闭卡片" title="关闭">×</button>';
 
     const body = document.createElement('div');
@@ -291,12 +409,65 @@
       el.appendChild(p);
     });
 
+    /* 批注：自己的话，和条目原文分开存；首次输入前记一次撤销点 */
+    const noteWrap = document.createElement('div');
+    noteWrap.className = 'zc-note';
+    const ta = document.createElement('textarea');
+    ta.className = 'zc-note-input';
+    ta.placeholder = '写点批注…';
+    ta.maxLength = NOTE_MAX;
+    ta.rows = 1;
+    ta.spellcheck = false;
+    ta.value = card.note || '';
+    ta.addEventListener('focus', () => { ta._pushed = false; });
+    ta.addEventListener('input', () => {
+      if (!ta._pushed) {
+        pushHistory('写批注');
+        ta._pushed = true;
+      }
+      card.note = ta.value.slice(0, NOTE_MAX);
+      syncNote(card, el);
+      if (card.auto) {
+        fitCardHeight(card, el);
+        scheduleLinks();
+      }
+      scheduleSave();
+    });
+    noteWrap.appendChild(ta);
+    el.appendChild(noteWrap);
+    if (card.noteOpen) el.classList.add('note-open');
+
     const grip = document.createElement('span');
     grip.className = 'zc-grip';
-    grip.title = '拖动改变大小';
+    grip.title = '拖动改变大小（双击恢复自动高度）';
     el.appendChild(grip);
 
     return { el: el, card: card };
+  }
+
+  /* 批注区：同步开关状态、按钮高亮，并让文本框按内容增高（超过上限则内部滚动） */
+  function syncNote(card, el) {
+    const ta = el.querySelector('.zc-note-input');
+    if (!ta) return;
+    el.classList.toggle('note-open', !!card.noteOpen);
+    const btn = el.querySelector('.zc-note-btn');
+    if (btn) btn.classList.toggle('has', !!(card.note && card.note.trim()));
+    ta.style.height = 'auto';
+    ta.style.height = (card.noteOpen ? Math.min(ta.scrollHeight, NOTE_MAX_H) : 0) + 'px';
+  }
+
+  function toggleNote(card, el) {
+    card.noteOpen = !card.noteOpen;
+    syncNote(card, el);
+    if (card.auto) {
+      fitCardHeight(card, el);
+      scheduleLinks();
+    }
+    scheduleSave();
+    if (card.noteOpen) {
+      const ta = el.querySelector('.zc-note-input');
+      if (ta) { try { ta.focus(); } catch (err) { /* 忽略 */ } }
+    }
   }
 
   function renderCards() {
@@ -306,6 +477,9 @@
       const view = buildCard(card);
       world.appendChild(view.el);
       cardViews.set(card.id, view);
+      syncNote(card, view.el);
+      if (card.auto) fitCardHeight(card, view.el);
+      view.el.style.height = card.h + 'px';
     });
     updateStats();
     updateEmpty();
@@ -406,20 +580,34 @@
       showToast('这张条目已经在画布上了');
       return existing;
     }
-    const pos = findPlace(DEFAULT_W, DEFAULT_H);
+    const w = defaultCardWidth();
+    pushHistory('添加卡片');
     const card = {
       id: uid('c'),
       entryId: entry.id,
-      x: pos.x,
-      y: pos.y,
-      w: DEFAULT_W,
-      h: DEFAULT_H,
-      z: ++zTop
+      x: 0,
+      y: 0,
+      w: w,
+      h: MIN_H,
+      z: ++zTop,
+      auto: true,
+      note: '',
+      noteOpen: false
     };
-    state.cards.push(card);
     const view = buildCard(card);
     world.appendChild(view.el);
     cardViews.set(card.id, view);
+    syncNote(card, view.el);
+    fitCardHeight(card, view.el);
+
+    /* 高度量出来之后再找位置，避免按 200px 的预设高度摆放后被撑开压到邻居 */
+    const pos = findPlace(card.w, card.h);
+    card.x = pos.x;
+    card.y = pos.y;
+    view.el.style.left = card.x + 'px';
+    view.el.style.top = card.y + 'px';
+
+    state.cards.push(card);
     selectCard(card.id);
     refreshLinks();
     updateStats();
@@ -435,6 +623,7 @@
   function closeCard(id) {
     const card = cardById(id);
     if (!card) return;
+    pushHistory('关闭卡片');
     state.cards = state.cards.filter(c => c.id !== id);
     const hadLink = state.links.some(l => l.a === id || l.b === id);
     state.links = state.links.filter(l => l.a !== id && l.b !== id);
@@ -448,7 +637,7 @@
     updateStats();
     updateEmpty();
     scheduleSave();
-    if (isPickerOpen()) renderPicker();
+    if (isPickerOpen()) renderPicker(false);
     if (hadLink) showToast('卡片已关闭，相关连线一并移除');
   }
 
@@ -565,6 +754,7 @@
       showToast('这两张卡片已经连过了');
       return;
     }
+    pushHistory('添加连线');
     state.links.push({ id: uid('l'), a: aId, b: bId, dir: directed ? 1 : 0 });
     refreshLinks();
     updateStats();
@@ -572,6 +762,8 @@
   }
 
   function deleteLink(id) {
+    if (!state.links.some(l => l.id === id)) return;
+    pushHistory('删除连线');
     state.links = state.links.filter(l => l.id !== id);
     if (selectedLink === id) selectedLink = null;
     refreshLinks();
@@ -705,6 +897,7 @@
       scheduleLinks();
     }, () => {
       if (!moved) return;
+      card.auto = false;
       scheduleLinks();
       scheduleSave();
     });
@@ -771,6 +964,16 @@
     raiseCard(card);
     selectCard(card.id);
 
+    if (e.target.closest('.zc-note-btn')) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleNote(card, cardEl);
+      return;
+    }
+    if (e.target.closest('.zc-note')) {
+      /* 批注框里只让光标和选字工作，不触发拖动/拉伸/连线 */
+      return;
+    }
     if (e.target.closest('.zc-close')) {
       e.preventDefault();
       e.stopPropagation();
@@ -795,8 +998,24 @@
     }
   });
 
-  /* 连线命中：点击选中 */
+  /* 卡片正文撑满后，字体会异步加载，字体就绪后再校正一次自动高度 */
+  function refitAutoCards() {
+    let changed = false;
+    cardViews.forEach(v => {
+      if (!v.card.auto) return;
+      const before = v.card.h;
+      fitCardHeight(v.card, v.el);
+      if (v.card.h !== before) changed = true;
+    });
+    if (changed) {
+      refreshLinks();
+      scheduleSave();
+    }
+  }
+
+  /* 连线命中：点击选中（中键留给画布平移） */
   linkLayer.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const hit = e.target.closest ? e.target.closest('.zt-link-hit') : null;
     if (!hit) return;
     e.preventDefault();
@@ -821,11 +1040,19 @@
   }
 
   canvas.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (e.target.closest && e.target.closest('.zc')) return;
+    const isMiddle = e.pointerType === 'mouse' && e.button === 1;
+    if (e.pointerType === 'mouse' && e.button !== 0 && !isMiddle) return;
 
-    const hit = e.target.closest ? e.target.closest('.zt-link-hit') : null;
-    if (hit) return; /* 交给 linkLayer 的选择逻辑，不进入平移 */
+    if (isMiddle) {
+      /* 中键拖动：不管落在空白、卡片还是连线上，都平移视图 */
+      e.preventDefault();
+      canvas.classList.add('panning');
+    } else {
+      if (e.target.closest && e.target.closest('.zc')) return;
+
+      const hit = e.target.closest ? e.target.closest('.zt-link-hit') : null;
+      if (hit) return; /* 交给 linkLayer 的选择逻辑，不进入平移 */
+    }
 
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
@@ -836,7 +1063,8 @@
         y: e.clientY,
         vx: state.view.x,
         vy: state.view.y,
-        moved: false
+        moved: false,
+        middle: isMiddle
       };
       pinchBase = null;
     } else if (pointers.size >= 2) {
@@ -885,7 +1113,7 @@
     try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
 
     if (pointers.size === 0) {
-      const tapped = panBase && !panBase.moved;
+      const tapped = panBase && !panBase.moved && !panBase.middle;
       panBase = null;
       pinchBase = null;
       canvas.classList.remove('panning');
@@ -893,7 +1121,7 @@
       scheduleSave();
     } else if (pointers.size === 1) {
       const p = Array.from(pointers.values())[0];
-      panBase = { x: p.x, y: p.y, vx: state.view.x, vy: state.view.y, moved: true };
+      panBase = { x: p.x, y: p.y, vx: state.view.x, vy: state.view.y, moved: true, middle: false };
       pinchBase = null;
     } else {
       pinchStart();
@@ -912,9 +1140,33 @@
     scheduleSave();
   }, { passive: false });
 
+  /* 中键：屏蔽浏览器自带的中键滚动/自动滚动，拖动逻辑在上面 */
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 1) e.preventDefault();
+  });
+  canvas.addEventListener('auxclick', e => {
+    if (e.button === 1) e.preventDefault();
+  });
+
   canvas.addEventListener('dblclick', e => {
     if (e.target.closest && e.target.closest('.zc')) return;
     openPicker();
+  });
+
+  /* 双击右下角：放弃手动尺寸，恢复按内容自适应 */
+  world.addEventListener('dblclick', e => {
+    const grip = e.target.closest ? e.target.closest('.zc-grip') : null;
+    if (!grip) return;
+    const cardEl = grip.closest('.zc');
+    const card = cardEl ? cardById(cardEl.dataset.id) : null;
+    if (!card) return;
+    e.preventDefault();
+    e.stopPropagation();
+    card.auto = true;
+    fitCardHeight(card, cardEl);
+    refreshLinks();
+    scheduleSave();
+    showToast('已恢复自动高度');
   });
 
   /* ================= 条目抽屉 ================= */
@@ -922,10 +1174,62 @@
     return picker.classList.contains('show');
   }
 
+  function syncPickerFilters() {
+    pkCat.value = pickerCat;
+    pkYear.value = pickerYear;
+    pkExcerpt.classList.toggle('on', pickerExcerpt);
+    pkExcerpt.setAttribute('aria-pressed', pickerExcerpt ? 'true' : 'false');
+    pkUnused.classList.toggle('on', pickerUnused);
+    pkUnused.setAttribute('aria-pressed', pickerUnused ? 'true' : 'false');
+  }
+
+  /* 下拉选项只在条目加载后生成一次：分类按数量排序，年份倒序 */
+  function buildPickerOptions() {
+    const catCount = new Map();
+    const years = new Set();
+    entries.forEach(e => {
+      (e.categories || []).forEach(c => catCount.set(c, (catCount.get(c) || 0) + 1));
+      const y = String(e.date || '').slice(0, 4);
+      if (/^\d{4}$/.test(y)) years.add(y);
+    });
+    const cats = Array.from(catCount.entries())
+      .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'zh'));
+    pkCat.innerHTML = '<option value="">全部分类</option>' +
+      cats.map(([c, n]) => '<option value="' + esc(c) + '">' + esc(c) + '（' + n + '）</option>').join('');
+    const ys = Array.from(years).sort().reverse();
+    pkYear.innerHTML = '<option value="">全部年份</option>' +
+      ys.map(y => '<option value="' + y + '">' + y + '</option>').join('');
+  }
+
+  function pickerFilter() {
+    const q = pickerQuery.trim().toLowerCase();
+    const idMatch = q.match(/^#(\d+)/);
+    const onCanvas = pickerUnused ? new Set(state.cards.map(c => c.entryId)) : null;
+    return entries.filter(e => {
+      if (pickerCat && !(e.categories || []).includes(pickerCat)) return false;
+      if (pickerYear && String(e.date || '').slice(0, 4) !== pickerYear) return false;
+      if (pickerExcerpt && !e.is_excerpt) return false;
+      if (onCanvas && onCanvas.has(e.id)) return false;
+      if (!q) return true;
+      if (idMatch) return e.id === Number(idMatch[1]);
+      const dateStr = String(e.date || '');
+      return e.content.toLowerCase().includes(q) ||
+        (e.categories || []).some(cat => String(cat).toLowerCase().includes(q)) ||
+        dateStr.includes(q) ||
+        dateStr.includes(q.replace(/\./g, '-'));
+    });
+  }
+
   function openPicker() {
+    if (isSettingsOpen()) closeSettings();
     pickerQuery = '';
     pickerSearch.value = '';
-    renderPicker();
+    pickerCat = '';
+    pickerYear = '';
+    pickerExcerpt = false;
+    pickerUnused = false;
+    syncPickerFilters();
+    renderPicker(true);
     picker.classList.add('show');
     mask.classList.add('show');
     setTimeout(() => { try { pickerSearch.focus(); } catch (err) { /* 忽略 */ } }, 80);
@@ -933,63 +1237,155 @@
 
   function closePicker() {
     picker.classList.remove('show');
-    mask.classList.remove('show');
+    if (!isSettingsOpen()) mask.classList.remove('show');
     try { pickerSearch.blur(); } catch (err) { /* 忽略 */ }
   }
 
-  function renderPicker() {
-    const q = pickerQuery.trim().toLowerCase();
-    let matched;
-    const idMatch = q.match(/^#(\d+)/);
-    if (idMatch) {
-      const id = Number(idMatch[1]);
-      matched = entries.filter(e => e.id === id);
-    } else if (q) {
-      matched = entries.filter(e =>
-        e.content.toLowerCase().includes(q) ||
-        (e.categories || []).some(cat => String(cat).toLowerCase().includes(q))
-      );
-    } else {
-      matched = entries;
+  /* reset=true：筛选/搜索变了，从第一页重新渲染并回到顶部；
+     reset=false：保留滚动位置，只用于「加载更多」和局部刷新。 */
+  function renderPicker(reset) {
+    if (reset) {
+      pickerShown = PICK_PAGE;
+      pickerList.scrollTop = 0;
     }
-
-    const shown = matched.slice(0, PICK_LIMIT);
+    const matched = pickerFilter();
+    const shown = matched.slice(0, pickerShown);
     const scrollTop = pickerList.scrollTop;
+    const used = new Set(state.cards.map(c => c.entryId));
 
+    let html = '';
     if (!shown.length) {
-      pickerList.innerHTML = '<div class="zp-none">' +
-        (q ? '没有匹配的条目' : '条目库还没加载出来') + '</div>';
+      html = '<div class="zp-none">' +
+        (entries.length ? '没有匹配的条目' : '条目库还没加载出来') + '</div>';
     } else {
-      pickerList.innerHTML = shown.map(e => {
-        const used = state.cards.some(c => c.entryId === e.id);
+      html = shown.map(e => {
+        const onCanvas = used.has(e.id);
         const snippet = e.content.length > 64 ? e.content.slice(0, 64) + '…' : e.content;
         const cats = (e.categories || []).slice(0, 2).join(' · ');
-        return '<button type="button" class="zp-row' + (used ? ' used' : '') + '" data-id="' + e.id + '">' +
+        return '<button type="button" class="zp-row' + (onCanvas ? ' used' : '') + '" data-id="' + e.id + '">' +
           '<span class="zp-top"><span class="zp-id">#' + e.id + '</span>' +
           (e.is_excerpt ? '<span class="zp-tag">摘录</span>' : '') +
-          '<span class="zp-add">' + (used ? '已在画布' : '放到画布') + '</span></span>' +
+          '<span class="zp-add">' + (onCanvas ? '定位到画布' : '放到画布') + '</span></span>' +
           '<span class="zp-text">' + esc(snippet) + '</span>' +
           (cats ? '<span class="zp-meta">' + esc(cats) + '</span>' : '') +
           '</button>';
       }).join('');
+      if (matched.length > shown.length) {
+        html += '<button type="button" class="zp-more">加载更多（已显示 ' +
+          shown.length + ' / ' + matched.length + '）</button>';
+      }
     }
 
+    pickerList.innerHTML = html;
     pickerList.scrollTop = scrollTop;
 
-    let stat = (q ? '匹配 ' + matched.length + ' 条 · ' : '共 ' + entries.length + ' 条 · ') +
+    const filtered = pickerQuery.trim() || pickerCat || pickerYear || pickerExcerpt || pickerUnused;
+    pickerStat.textContent = (filtered ? '匹配 ' + matched.length + ' 条 · ' : '共 ' + entries.length + ' 条 · ') +
       '画布上 ' + state.cards.length + ' 张';
-    if (matched.length > PICK_LIMIT) stat += ' · 仅显示前 ' + PICK_LIMIT + ' 条';
-    pickerStat.textContent = stat;
   }
 
   pickerList.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('.zp-more')) {
+      pickerShown += PICK_PAGE;
+      renderPicker(false);
+      return;
+    }
     const row = e.target.closest ? e.target.closest('.zp-row') : null;
     if (!row) return;
     const entry = entryMap.get(Number(row.dataset.id));
     if (!entry) return;
+    const existing = state.cards.find(c => c.entryId === entry.id);
+    if (existing) {
+      /* 已在画布：关掉抽屉直接跳过去，否则抽屉会挡住刚定位到的卡 */
+      closePicker();
+      focusCard(existing);
+      showToast('已定位到画布上的这张卡');
+      return;
+    }
     addCardForEntry(entry);
-    renderPicker();
+    renderPicker(false);
   });
+
+  /* ================= 设置（主题 / 字体，与首页共用 localStorage） ================= */
+  const FONT_CLASSES = ['font-sans', 'font-serif', 'font-kai', 'font-system'];
+  const FONT_LABEL = {
+    sans: '黑体（思源黑体）',
+    serif: '宋体（思源宋体）',
+    kai: '楷体（霞鹜文楷）',
+    system: '系统宋体'
+  };
+
+  function fontStackOf(key) {
+    switch (key) {
+      case 'serif': return '"Noto Serif SC", "SimSun", "宋体", serif';
+      case 'kai': return '"LXGW WenKai", "KaiTi", "楷体", serif';
+      case 'system': return '"SimSun", "宋体", "STSong", serif';
+      default: return '"Noto Sans SC", "Microsoft YaHei", sans-serif';
+    }
+  }
+
+  function isSettingsOpen() {
+    return settingsSheet.classList.contains('show');
+  }
+
+  function openSettings() {
+    if (isPickerOpen()) closePicker();
+    settingsSheet.classList.add('show');
+    mask.classList.add('show');
+  }
+
+  function closeSettings() {
+    settingsSheet.classList.remove('show');
+    if (!isPickerOpen()) mask.classList.remove('show');
+  }
+
+  function updateThemeUI() {
+    const isLight = document.documentElement.classList.contains('light');
+    const toggle = $('themeToggle');
+    const status = $('themeStatus');
+    if (toggle) toggle.classList.toggle('active', !isLight);
+    if (status) status.textContent = isLight ? '关闭' : '开启';
+  }
+
+  function toggleTheme() {
+    const isLight = document.documentElement.classList.toggle('light');
+    localStorage.setItem('theme', isLight ? 'light' : 'dark');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = isLight ? '#ffffff' : '#0d0d0d';
+    updateThemeUI();
+  }
+
+  function applyFontClass() {
+    FONT_CLASSES.forEach(c => document.documentElement.classList.remove(c));
+    document.documentElement.classList.add('font-' + currentFont);
+  }
+
+  function updateFontUI() {
+    document.querySelectorAll('#segFont [data-f]').forEach(b => {
+      b.classList.toggle('on', b.dataset.f === currentFont);
+    });
+    const preview = $('fontPreview');
+    if (preview) preview.style.fontFamily = fontStackOf(currentFont);
+  }
+
+  function setFont(key) {
+    if (!(key in FONT_LABEL)) return;
+    currentFont = key;
+    localStorage.setItem('shuqingbu-font', key);
+    applyFontClass();
+    updateFontUI();
+    refitAutoCards(); /* 换字体后行高变了，自动高度要重算 */
+    showToast(FONT_LABEL[key] + '字体');
+  }
+
+  /* 首帧脚本已经按 localStorage 打过类名，这里只负责把开关和分段控件同步成当前状态 */
+  function initAppearance() {
+    const savedFont = localStorage.getItem('shuqingbu-font');
+    currentFont = savedFont in FONT_LABEL ? savedFont : 'sans';
+    applyFontClass();
+    updateFontUI();
+    updateThemeUI();
+  }
 
   /* ================= 导入 / 导出 ================= */
   function exportGraph() {
@@ -1006,15 +1402,21 @@
         y: Math.round(state.view.y),
         k: Number(state.view.k.toFixed(3))
       },
-      cards: state.cards.map(c => ({
-        id: c.id,
-        entryId: c.entryId,
-        x: Math.round(c.x),
-        y: Math.round(c.y),
-        w: Math.round(c.w),
-        h: Math.round(c.h),
-        z: c.z
-      })),
+      cards: state.cards.map(c => {
+        const out = {
+          id: c.id,
+          entryId: c.entryId,
+          x: Math.round(c.x),
+          y: Math.round(c.y),
+          w: Math.round(c.w),
+          h: Math.round(c.h),
+          z: c.z,
+          auto: c.auto !== false
+        };
+        if (c.note) out.note = c.note;
+        if (c.noteOpen) out.noteOpen = true;
+        return out;
+      }),
       links: state.links.map(l => ({ id: l.id, a: l.a, b: l.b, dir: l.dir }))
     };
 
@@ -1041,13 +1443,14 @@
       )) return;
 
       const hadView = raw.view && isFinite(Number(raw.view.k));
+      pushHistory('导入卡片图');
       state = normalizeGraph(raw);
       zTop = state.cards.reduce((m, c) => Math.max(m, c.z || 0), 0);
       renderAll();
       applyView();
       if (!hadView && state.cards.length) fitView();
       scheduleSave();
-      if (isPickerOpen()) renderPicker();
+      if (isPickerOpen()) renderPicker(false);
       showToast('已导入 ' + state.cards.length + ' 张卡片、' + state.links.length + ' 条连线');
     } catch (err) {
       console.warn('导入失败:', err);
@@ -1072,10 +1475,36 @@
     document.getElementById('addBtn').onclick = openPicker;
     document.getElementById('pickerClose').onclick = closePicker;
     document.getElementById('pickerDone').onclick = closePicker;
-    mask.onclick = closePicker;
+    mask.onclick = () => {
+      if (isPickerOpen()) closePicker();
+      else if (isSettingsOpen()) closeSettings();
+    };
     pickerSearch.addEventListener('input', () => {
       pickerQuery = pickerSearch.value;
-      renderPicker();
+      renderPicker(true);
+    });
+
+    pkCat.onchange = () => { pickerCat = pkCat.value; renderPicker(true); };
+    pkYear.onchange = () => { pickerYear = pkYear.value; renderPicker(true); };
+    pkExcerpt.onclick = () => {
+      pickerExcerpt = !pickerExcerpt;
+      syncPickerFilters();
+      renderPicker(true);
+    };
+    pkUnused.onclick = () => {
+      pickerUnused = !pickerUnused;
+      syncPickerFilters();
+      renderPicker(true);
+    };
+
+    if (undoBtn) undoBtn.onclick = undo;
+
+    document.getElementById('setBtn').onclick = openSettings;
+    document.getElementById('setClose').onclick = closeSettings;
+    document.getElementById('setDone').onclick = closeSettings;
+    document.getElementById('themeItem').onclick = toggleTheme;
+    document.querySelectorAll('#segFont [data-f]').forEach(b => {
+      b.onclick = () => setFont(b.dataset.f);
     });
 
     dirBtn.onclick = () => {
@@ -1096,6 +1525,7 @@
     linkDirBtn.onclick = () => {
       const link = state.links.find(l => l.id === selectedLink);
       if (!link) return;
+      pushHistory('改连线方向');
       link.dir = link.dir === 0 ? 1 : (link.dir === 1 ? -1 : 0);
       refreshLinks();
       updateLinkBar();
@@ -1107,12 +1537,25 @@
     document.getElementById('linkXBtn').onclick = clearSelection;
 
     document.addEventListener('keydown', e => {
+      const tag = e.target && e.target.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+
       if (e.key === 'Escape') {
         if (isPickerOpen()) closePicker();
+        else if (isSettingsOpen()) closeSettings();
+        else if (tag === 'TEXTAREA') e.target.blur();
         else clearSelection();
         return;
       }
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+        if (typing) return; /* 输入框里保留浏览器原生撤销 */
+        e.preventDefault();
+        undo();
+        return;
+      }
+
+      if (typing) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedLink) {
         e.preventDefault();
         deleteLink(selectedLink);
@@ -1136,12 +1579,20 @@
       entries = [];
     }
     entryMap = new Map(entries.map(e => [e.id, e]));
+    buildPickerOptions();
+    initAppearance();
+    updateUndoBtn();
 
     state = loadGraph();
     zTop = state.cards.reduce((m, c) => Math.max(m, c.z || 0), 0);
     renderAll();
     applyView();
     updateDirBtn();
+
+    /* 字体晚于首帧就绪时，按真实字形再量一次，避免高度偏小出现滚动条 */
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(refitAutoCards).catch(() => {});
+    }
   }
 
   init();

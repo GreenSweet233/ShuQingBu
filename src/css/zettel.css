@@ -52,6 +52,21 @@
   white-space: nowrap;
 }
 
+.zt-set {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  color: var(--text2);
+  font-size: 13px;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: color .2s, border-color .2s;
+}
+.zt-set:hover { color: var(--text); border-bottom-color: var(--text); }
+
 /* ---------- 画布 ---------- */
 .zt-canvas {
   position: relative;
@@ -179,7 +194,7 @@
 
 .zc-close {
   position: relative;
-  margin-left: auto;
+  margin-left: 0;
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
@@ -204,12 +219,61 @@
 }
 .zc-close:hover { color: var(--text); background: var(--surface2); }
 
+/* ---------- 批注 ---------- */
+.zc-note-btn {
+  margin-left: auto;
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 0 7px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  color: var(--text2);
+  font-size: 11px;
+  letter-spacing: .06em;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+.zc-note-btn:hover { color: var(--text); border-bottom-color: var(--text); }
+.zc-note-btn.has { color: var(--text); border-bottom-color: var(--text2); }
+
+.zc-note {
+  display: none;
+  flex: 0 0 auto;
+  padding: 8px 12px 10px;
+  border-top: 1px dashed var(--line);
+}
+.zc.note-open .zc-note { display: block; }
+
+.zc-note-input {
+  display: block;
+  width: 100%;
+  min-height: 22px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow-y: auto;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.75;
+  letter-spacing: .01em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.zc-note-input::placeholder { color: var(--text2); }
+
 .zc-body {
   flex: 1;
   min-height: 0;
   padding: 11px 12px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 14px;
@@ -435,6 +499,7 @@
 }
 .zt-tool:hover { color: var(--text); }
 .zt-tool.on { color: var(--text); border-bottom-color: var(--text); }
+.zt-tool.off { color: var(--text2); opacity: .4; }
 
 /* ---------- 添加卡片抽屉 ---------- */
 .zt-sheet { max-height: 88dvh; }
@@ -464,6 +529,84 @@
 .zt-picker-search input:focus { border-bottom-color: var(--text); }
 .zt-picker-search .search-ico { color: var(--text2); }
 .zt-picker-search:focus-within .search-ico { color: var(--text); }
+
+/* 筛选行：分类 / 年份下拉 + 两个开关 */
+.zt-picker-filters {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 22px 10px;
+}
+.zt-picker-filters select {
+  flex: 1 1 110px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 1px;
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.zt-picker-filters select option {
+  background: var(--surface);
+  color: var(--text);
+}
+.zt-picker-filters select:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 1px;
+}
+
+.zp-chip {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 11px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 1px;
+  color: var(--text2);
+  font-size: 12.5px;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: color .15s, background .15s, border-color .15s;
+}
+.zp-chip:hover { color: var(--text); border-color: var(--text2); }
+.zp-chip.on {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+.zp-more {
+  display: block;
+  width: 100%;
+  padding: 13px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text2);
+  font-size: 12.5px;
+  letter-spacing: .06em;
+  cursor: pointer;
+  transition: color .15s;
+}
+.zp-more:hover { color: var(--text); }
+
+/* 设置抽屉：复用 style.css 的 .group / .menu-item / .seg / .toggle-switch */
+.zt-sheet .font-note {
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  color: var(--text2);
+}
+.zt-sheet .font-preview {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text2);
+}
 
 .zt-picker-list {
   flex: 1;
@@ -547,11 +690,13 @@
 @media (max-width: 480px) {
   .zt-head { padding: 12px 14px 8px; gap: 12px; }
   .zt-head h1 { font-size: 14px; letter-spacing: .18em; }
+  .zt-set { font-size: 12.5px; }
   .zt-bar { padding: 4px 10px calc(6px + env(safe-area-inset-bottom)); gap: 0; }
   .zt-primary { padding: 0 12px; margin-right: 2px; font-size: 13px; letter-spacing: .06em; }
   .zt-tool { padding: 0 6px; font-size: 12px; }
   .zt-help { left: 12px; bottom: 8px; opacity: .5; }
   .zt-picker-search { padding: 2px 16px 10px; }
+  .zt-picker-filters { padding: 0 16px 10px; }
   .zt-picker-list { padding: 0 16px 6px; }
   .zt-sheet { max-height: 92dvh; }
   .zt-linkbar { bottom: calc(58px + env(safe-area-inset-bottom)); }
@@ -559,7 +704,8 @@
 
 @media (max-width: 360px) {
   .zt-bar { padding-left: 6px; padding-right: 6px; }
-  .zt-primary { padding: 0 9px; font-size: 12.5px; }
-  .zt-tool { padding: 0 4px; font-size: 11.5px; }
+  .zt-primary { padding: 0 7px; font-size: 12px; letter-spacing: .02em; }
+  .zt-tool { padding: 0 3px; font-size: 11px; }
   .zt-stat { display: none; }
+  .zt-set { margin-left: auto; }
 }
