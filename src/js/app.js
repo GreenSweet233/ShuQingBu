@@ -657,7 +657,7 @@ function bindEvents() {
     saveReadingPosition();
   });
 
-  /* 手机端左右滑动：左滑上一条，右滑下一条 */
+  /* 手机端左右滑动：左滑下一条，右滑上一条 */
   const card = $('cardView');
   let sx = null, sy = null, axis = null;
 
@@ -685,7 +685,7 @@ function bindEvents() {
     sx = null; sy = null; axis = null;
     if (cancelled || !horizontal) return;
     if (Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    step(dx < 0 ? -1 : 1);
+    step(dx < 0 ? 1 : -1);
   }
 
   card.addEventListener('touchend', (e) => endTouch(e, false), { passive: true });

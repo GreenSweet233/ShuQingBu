@@ -399,19 +399,6 @@
   max-width: 300px;
 }
 
-.zt-help {
-  position: absolute;
-  left: 16px;
-  bottom: 12px;
-  max-width: calc(100% - 32px);
-  font-size: 10.5px;
-  line-height: 1.7;
-  letter-spacing: .02em;
-  color: var(--text2);
-  opacity: .65;
-  pointer-events: none;
-}
-
 /* ---------- 连线操作条 ---------- */
 .zt-linkbar {
   position: fixed;
@@ -596,11 +583,6 @@
 .zp-more:hover { color: var(--text); }
 
 /* 设置抽屉：复用 style.css 的 .group / .menu-item / .seg / .toggle-switch */
-.zt-sheet .font-note {
-  font-size: 10.5px;
-  letter-spacing: .04em;
-  color: var(--text2);
-}
 .zt-sheet .font-preview {
   margin-top: 12px;
   font-size: 14px;
@@ -694,7 +676,6 @@
   .zt-bar { padding: 4px 10px calc(6px + env(safe-area-inset-bottom)); gap: 0; }
   .zt-primary { padding: 0 12px; margin-right: 2px; font-size: 13px; letter-spacing: .06em; }
   .zt-tool { padding: 0 6px; font-size: 12px; }
-  .zt-help { left: 12px; bottom: 8px; opacity: .5; }
   .zt-picker-search { padding: 2px 16px 10px; }
   .zt-picker-filters { padding: 0 16px 10px; }
   .zt-picker-list { padding: 0 16px 6px; }

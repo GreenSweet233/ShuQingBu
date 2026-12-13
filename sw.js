@@ -1,4 +1,4 @@
-const CACHE = 'shuqingbu-v24';
+const CACHE = 'shuqingbu-v25';
 const DATA_CACHE = 'shuqingbu-data-v3';
 const CORE = [
   'index.html',
@@ -12,8 +12,8 @@ const CORE = [
   'src/css/icons.css?v=1',
   'src/css/style.css?v=14',
   'src/css/categories.css?v=10',
-  'src/css/zettel.css?v=4',
-  'src/js/app.js?v=14',
+  'src/css/zettel.css?v=5',
+  'src/js/app.js?v=15',
   'src/js/categories.js?v=6',
   'src/js/zettel.js?v=8',
   'src/css/sentiment.css?v=6',
