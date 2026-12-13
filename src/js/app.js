@@ -595,6 +595,7 @@ function bindEvents() {
   };
 
   $('catPageRow').onclick = () => { window.location.href = 'categories.html'; };
+  $('zettelRow').onclick = () => { window.location.href = 'zettel.html'; };
   $('sentimentRow').onclick = () => { window.location.href = 'sentiment.html'; };
   $('exportItem').onclick = async () => { await exportFavorites(); closeSheet(); };
   $('importItem').onclick = async () => { await importFavorites(); closeSheet(); };

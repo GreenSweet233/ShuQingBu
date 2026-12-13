@@ -51,6 +51,7 @@ python -m http.server 8080
 | `scripts/build_sentiment.py` | 情感词典挖掘 + 逐条打分（手动运行） |
 | `index.html` | PWA 主页面 |
 | `sentiment.html` | 情感词典页（词典 / 最明亮 / 最沉暗） |
+| `zettel.html` | 卡片整理页（多窗口卡片 + 无向/单向连线，单画布自动保存，JSON 导入导出） |
 | `data/entries.json` | 条目数据（自动生成，勿手动编辑） |
 | `data/sentiment.json` | 情感词表与打分（自动生成，勿手动编辑） |
 | `sw.js` | Service Worker（离线缓存） |
