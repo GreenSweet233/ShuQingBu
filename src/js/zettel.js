@@ -193,6 +193,7 @@
   let dividerDrag = null;
   let splitResizeRaf = 0;
   let lastCardGestureAt = 0;
+  let readerPan = null;
 
   function isWideSplit() {
     return wideMq ? wideMq.matches : window.innerWidth >= 760;
@@ -353,6 +354,24 @@
     }
   }
 
+
+  /* ---------- 在阅读窗里按住中键拖动：同样平移左侧卡片画布的镜头 ----------
+     阅读窗是 iframe，指针事件不会冒泡到本页；那边把屏幕坐标发过来，
+     这里按位移量改 state.view。拖动跨出阅读窗时，本页的 pointermove 兜底继续。 */
+  function moveReaderPan(screenX, screenY) {
+    if (!readerPan || !isFinite(screenX) || !isFinite(screenY)) return;
+    state.view.x = readerPan.vx + (screenX - readerPan.sx);
+    state.view.y = readerPan.vy + (screenY - readerPan.sy);
+    applyView();
+  }
+
+  function endReaderPan() {
+    if (!readerPan) return;
+    readerPan = null;
+    canvas.classList.remove('panning');
+    scheduleSave();
+  }
+
   function onReaderMessage(e) {
     if (!readerFrame || e.source !== readerFrame.contentWindow) return;
     if (e.origin !== location.origin && e.origin !== 'null') return;
@@ -384,6 +403,23 @@
     }
     if (d.type === 'add-card') {
       handleReaderAddCard(Number(d.entryId));
+    }
+    if (d.type === 'pan-start') {
+      readerPan = {
+        sx: Number(d.screenX) || 0,
+        sy: Number(d.screenY) || 0,
+        vx: state.view.x,
+        vy: state.view.y
+      };
+      canvas.classList.add('panning');
+      return;
+    }
+    if (d.type === 'pan-move') {
+      moveReaderPan(Number(d.screenX), Number(d.screenY));
+      return;
+    }
+    if (d.type === 'pan-end') {
+      endReaderPan();
     }
   }
 
@@ -526,7 +562,17 @@
     window.addEventListener('storage', onStorage);
     window.addEventListener('blur', () => {
       if (dividerDrag) onDividerUp({ pointerId: dividerDrag.pointerId });
+      if (readerPan) endReaderPan();
     });
+
+    /* 阅读窗里的中键拖动跨出 iframe 后，指针事件可能落回本页：用屏幕坐标接着平移 */
+    window.addEventListener('pointermove', e => {
+      if (!readerPan || e.pointerType !== 'mouse') return;
+      if ((e.buttons & 4) === 0) return;
+      moveReaderPan(e.screenX, e.screenY);
+    });
+    window.addEventListener('pointerup', () => { if (readerPan) endReaderPan(); });
+    window.addEventListener('pointercancel', () => { if (readerPan) endReaderPan(); });
   }
 
 

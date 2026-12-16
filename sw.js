@@ -1,4 +1,4 @@
-const CACHE = 'shuqingbu-v26';
+const CACHE = 'shuqingbu-v27';
 const DATA_CACHE = 'shuqingbu-data-v3';
 const CORE = [
   'index.html',
@@ -10,12 +10,12 @@ const CORE = [
   'assets/icons/icon-512.png',
   'src/css/fonts.css?v=1',
   'src/css/icons.css?v=1',
-  'src/css/style.css?v=15',
+  'src/css/style.css?v=16',
   'src/css/categories.css?v=10',
   'src/css/zettel.css?v=6',
-  'src/js/app.js?v=16',
+  'src/js/app.js?v=17',
   'src/js/categories.js?v=6',
-  'src/js/zettel.js?v=9',
+  'src/js/zettel.js?v=10',
   'src/css/sentiment.css?v=6',
   'src/js/sentiment.js?v=2',
   /* 只预缓存默认字体（黑体）。宋体、楷体在用户切换时按需下载并缓存，

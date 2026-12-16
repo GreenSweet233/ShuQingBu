@@ -603,6 +603,48 @@ function onHostMessage(e) {
   }
 }
 
+/* ================= 嵌入时：在阅读窗里按住中键拖动，也平移左侧卡片画布的镜头 =================
+   中键在阅读窗（iframe）里按下时，由这里捕获取代浏览器自动滚动，
+   把屏幕坐标发给宿主页；宿主页按位移量改 state.view，拖动跨出阅读窗也能继续。 */
+function bindHostPan() {
+  if (!IS_EMBED) return;
+  let pan = null;
+
+  function endPan(e) {
+    if (!pan) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== pan.pointerId) return;
+    const pid = pan.pointerId;
+    pan = null;
+    document.documentElement.classList.remove('embed-panning');
+    try {
+      if (document.documentElement.hasPointerCapture(pid)) document.documentElement.releasePointerCapture(pid);
+    } catch (err) { /* 忽略 */ }
+    postToHost({ type: 'pan-end' });
+  }
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 1) return;
+    e.preventDefault();
+    if (pan) endPan();
+    pan = { pointerId: e.pointerId, screenX: e.screenX, screenY: e.screenY };
+    document.documentElement.classList.add('embed-panning');
+    try { document.documentElement.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+    postToHost({ type: 'pan-start', screenX: e.screenX, screenY: e.screenY });
+  }, true);
+
+  window.addEventListener('pointermove', (e) => {
+    if (!pan || e.pointerId !== pan.pointerId) return;
+    e.preventDefault();
+    postToHost({ type: 'pan-move', screenX: e.screenX, screenY: e.screenY });
+  }, true);
+
+  window.addEventListener('pointerup', (e) => { if (pan && e.pointerId === pan.pointerId) endPan(e); }, true);
+  window.addEventListener('pointercancel', (e) => { if (pan) endPan(e); }, true);
+  window.addEventListener('blur', () => { if (pan) endPan(); });
+  window.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }, true);
+  window.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); }, true);
+}
+
 
 /* ================= 抽屉 ================= */
 function openSheet() {
@@ -861,7 +903,10 @@ async function init() {
     initTheme();
     bindEvents();
     syncSheet();
-    if (IS_EMBED) window.addEventListener('message', onHostMessage);
+    if (IS_EMBED) {
+      window.addEventListener('message', onHostMessage);
+      bindHostPan();
+    }
     updateEmbedAddBtn();
 
     /* 兜底：万一没渲染出来 */

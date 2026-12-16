@@ -761,6 +761,9 @@ html.embed .top-actions { gap: 8px; }
 html.embed .sbtn .ico { width: 16px; height: 16px; }
 html.embed .sbtn:disabled { opacity: .4; cursor: default; }
 html.embed .sbtn.on { color: var(--text); border-bottom-color: var(--text); }
+/* 在阅读窗里按住中键拖动平移左侧画布时，光标变抓手（两边都能拖） */
+html.embed.embed-panning,
+html.embed.embed-panning * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
 html.embed .main-area { padding-bottom: 8px; }
 html.embed .card { padding: 28px 24px; }
 html.embed .bottom-bar { gap: 14px; padding-top: 8px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
