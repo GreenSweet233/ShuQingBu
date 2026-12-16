@@ -750,3 +750,34 @@ header h1 {
   .action-btn.primary span { display: none; }
   .action-btn.primary .ico { width: 20px; height: 20px; }
 }
+
+/* ===== 嵌入阅读窗（zettel 右窗 iframe: index.html?embed=1） =====
+   只改嵌入时的页头与密度，独立打开 index.html 完全不受影响。 */
+.embed-only { display: none; }
+html.embed .embed-only { display: inline-flex; }
+html.embed header { padding: 16px 18px 10px; gap: 12px; }
+html.embed header h1 { font-size: 15px; letter-spacing: .22em; }
+html.embed .top-actions { gap: 8px; }
+html.embed .sbtn .ico { width: 16px; height: 16px; }
+html.embed .sbtn:disabled { opacity: .4; cursor: default; }
+html.embed .sbtn.on { color: var(--text); border-bottom-color: var(--text); }
+html.embed .main-area { padding-bottom: 8px; }
+html.embed .card { padding: 28px 24px; }
+html.embed .bottom-bar { gap: 14px; padding-top: 8px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+/* 嵌入时「分类总览 / 情感词典 / 卡片整理」这排跳走整页的链接不出现，
+   不然会在阅读窗里套娃；筛选分类的网格仍然保留。 */
+html.embed .group-head:not(.only) .links { display: none; }
+html.embed #sentimentRow,
+html.embed #catPageRow,
+html.embed #zettelRow { display: none; }
+
+@media (max-width: 520px) {
+  html.embed header { padding: 12px 14px 8px; gap: 8px; }
+  html.embed header h1 { display: none; }
+  html.embed .top-actions { gap: 2px; }
+  html.embed .sbtn { font-size: 12.5px; padding: 0 4px; gap: 4px; }
+  html.embed .main-area { padding-left: 14px; padding-right: 14px; }
+  html.embed .cond { padding-left: 14px; padding-right: 14px; }
+  html.embed .card { padding: 22px 18px; }
+  html.embed .bottom-bar { gap: 8px; padding-left: 8px; padding-right: 8px; }
+}

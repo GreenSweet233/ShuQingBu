@@ -159,6 +159,15 @@
 }
 .light .zc.sel { box-shadow: 0 3px 14px rgba(0, 0, 0, .14); }
 
+/* 阅读窗正在显示这张卡片的条目：描边提亮并在编号后标「在读」 */
+.zc.reading:not(.sel) { border-color: var(--text2); }
+.zc.reading .zc-num::after {
+  content: ' · 在读';
+  font-size: 11.5px;
+  letter-spacing: .02em;
+  color: var(--text2);
+}
+
 .zc.drop {
   border-color: var(--text);
   box-shadow: 0 0 0 1px var(--text), 0 4px 18px rgba(0, 0, 0, .3);
@@ -396,12 +405,12 @@
   font-size: 12.5px;
   line-height: 1.9;
   letter-spacing: .04em;
-  max-width: 300px;
+  max-width: 340px;
 }
 
 /* ---------- 连线操作条 ---------- */
 .zt-linkbar {
-  position: fixed;
+  position: absolute;
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(64px + env(safe-area-inset-bottom));
@@ -409,7 +418,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  max-width: calc(100vw - 20px);
+  max-width: calc(100% - 20px);
   padding: 4px 4px 4px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -457,6 +466,8 @@
 }
 
 .zt-primary {
+  flex: 0 0 auto;
+  white-space: nowrap;
   min-height: 44px;
   padding: 0 18px;
   margin-right: 4px;
@@ -472,6 +483,7 @@
 .zt-primary:hover { opacity: .82; }
 
 .zt-tool {
+  flex: 0 0 auto;
   min-height: 44px;
   padding: 0 9px;
   background: none;
@@ -689,4 +701,167 @@
   .zt-tool { padding: 0 3px; font-size: 11px; }
   .zt-stat { display: none; }
   .zt-set { margin-left: auto; }
+}
+
+/* ==========================================================================
+   双窗工作区：左卡片整理 / 右阅读
+
+   宽屏左右并排，窄屏上下堆叠（阅读在下方）。阅读窗是独立 iframe，
+   拥有自己的页头、搜索、筛选和底栏；卡片窗的抽屉 / 遮罩 / toast / 连线条
+   都关在 .zt-pane-cards 里（position:relative），不会盖住右边的阅读窗。
+   ========================================================================== */
+
+.zt-split {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.zt-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.zt-pane-cards {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.zt-pane-reader {
+  position: relative;
+  flex: 0 0 var(--zt-reader-ratio, 46%);
+  width: 100%;
+  background: var(--bg);
+  /* 堆叠时阅读窗在屏幕最底部：给 Home 指示条留出安全区（iframe 里的 env 取不到父页的） */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.zt-pane-reader iframe {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  background: var(--bg);
+}
+
+/* 收起阅读后：只留卡片，阅读窗与分隔条都不占位置 */
+body.reader-collapsed .zt-pane-reader,
+body.reader-collapsed .zt-divider { display: none; }
+
+/* 分隔条：窄屏是横条（上下拖），宽屏转成竖条（左右拖） */
+.zt-divider {
+  position: relative;
+  flex: 0 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.zt-divider::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--line);
+  transition: background .15s;
+}
+.zt-grip {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  transition: border-color .15s, background .15s;
+}
+.zt-divider:hover::before,
+.zt-divider:focus-visible::before { background: var(--text2); }
+.zt-divider:hover .zt-grip,
+.zt-divider:focus-visible .zt-grip { border-color: var(--text2); }
+.zt-divider:focus-visible { outline: 1px solid var(--text); outline-offset: -3px; }
+
+body.zt-resizing,
+body.zt-resizing * { cursor: inherit !important; user-select: none !important; -webkit-user-select: none !important; }
+body.zt-resizing.zt-resizing-x { cursor: col-resize; }
+body.zt-resizing.zt-resizing-y { cursor: row-resize; }
+body.zt-resizing iframe { pointer-events: none; }
+
+/* 卡片窗的浮层全部留在左窗内 */
+.zt-pane-cards .mask { position: absolute; }
+.zt-pane-cards .sheet { position: absolute; }
+.zt-pane-cards #toast { position: absolute; }
+.zt-pane-cards .zt-sheet { max-height: min(86dvh, 100%); }
+
+/* 页头里的「收起阅读 / 展开阅读」 */
+.zt-reader-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  color: var(--text2);
+  font-size: 13px;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .2s, border-color .2s;
+}
+.zt-reader-toggle .ico { width: 16px; height: 16px; }
+.zt-reader-toggle:hover { color: var(--text); border-bottom-color: var(--text); }
+.zt-reader-toggle[aria-expanded="false"] { color: var(--text); border-bottom-color: var(--text); }
+
+/* 左窗被拖窄时（以及手机竖屏），页头自动收紧，避免溢出 */
+.zt-pane-cards.zt-compact .zt-head { gap: 10px; padding: 14px 14px 8px; }
+.zt-pane-cards.zt-compact .zt-head h1 { letter-spacing: .16em; }
+.zt-pane-cards.zt-compact .zt-stat { display: none; }
+.zt-pane-cards.zt-compact .zt-reader-toggle { margin-left: auto; }
+.zt-pane-cards.zt-compact .zt-set { margin-left: 0; }
+.zt-pane-cards.zt-compact .zt-bar { gap: 0; row-gap: 2px; flex-wrap: wrap; padding-left: 10px; padding-right: 10px; }
+.zt-pane-cards.zt-compact .zt-primary { padding: 0 12px; margin-right: 2px; letter-spacing: .06em; }
+.zt-pane-cards.zt-compact .zt-tool { padding: 0 6px; }
+
+/* 宽屏：左右两窗并排 */
+@media (min-width: 760px), (min-width: 600px) and (orientation: landscape) {
+  .zt-split { flex-direction: row; }
+  .zt-pane-cards { flex: 1 1 0; width: auto; }
+  .zt-pane-reader {
+    flex: 0 0 var(--zt-reader-ratio, 46%);
+    width: auto;
+    height: 100%;
+    padding-bottom: 0;
+  }
+  .zt-divider { flex: 0 0 24px; cursor: col-resize; }
+  .zt-divider::before { left: 50%; right: auto; top: 0; bottom: 0; width: 1px; height: auto; }
+  .zt-grip { width: 8px; height: 30px; }
+}
+
+@media (max-width: 480px) {
+  /* JS 加 zt-compact 之前先别让页头挤爆 */
+  .zt-stat { display: none; }
+  .zt-reader-toggle { margin-left: auto; }
+  .zt-set { margin-left: 0; }
+  .zt-pane-cards.zt-compact .zt-head { padding: 12px 14px 8px; }
+  .zt-pane-cards.zt-compact .zt-bar { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 }

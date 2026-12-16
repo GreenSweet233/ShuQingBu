@@ -46,8 +46,8 @@
 </script>
 <link rel="stylesheet" href="src/css/fonts.css?v=1">
 <link rel="stylesheet" href="src/css/icons.css?v=1">
-<link rel="stylesheet" href="src/css/style.css?v=14">
-<link rel="stylesheet" href="src/css/zettel.css?v=5">
+<link rel="stylesheet" href="src/css/style.css?v=15">
+<link rel="stylesheet" href="src/css/zettel.css?v=6">
 </head>
 <body>
 
@@ -56,14 +56,20 @@
   <symbol id="i-prev" viewBox="0 0 24 24"><path d="M14.5 5 8 12l6.5 7"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.8 4.2a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 0 1 0-13.2ZM15.8 15.8 20.5 20.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.2 6.2l11.6 11.6M17.8 6.2 6.2 17.8"/></symbol>
+  <symbol id="i-split" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4zM12 5.5v13"/></symbol>
 </svg>
 
+<div class="zt-split" id="ztSplit">
+<section class="zt-pane zt-pane-cards" id="cardsPane" aria-label="卡片整理">
 <div class="zt-head">
   <button class="zt-back" id="backBtn" type="button">
     <svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg><span>返回</span>
   </button>
   <h1>卡片整理</h1>
   <span class="zt-stat" id="ztStat"></span>
+  <button class="zt-reader-toggle" id="readerToggle" type="button" aria-expanded="true" aria-controls="readerPane" title="收起阅读面板，只留卡片">
+    <svg class="ico" aria-hidden="true"><use href="#i-split"/></svg><span id="readerToggleLabel">收起阅读</span>
+  </button>
   <button class="zt-set" id="setBtn" type="button">设置</button>
 </div>
 
@@ -74,7 +80,7 @@
 
   <div class="zt-empty" id="ztEmpty">
     <span class="zt-empty-title">空空如也</span>
-    <span class="zt-empty-note">点下方「添加卡片」，从条目里挑几张，拖一拖，再连起来</span>
+    <span class="zt-empty-note" id="ztEmptyNote">在右边读到喜欢的句子，点「放到画布」就会出现在这里；也可以点下方「添加卡片」挑几张，拖一拖，再连起来</span>
   </div>
 </main>
 
@@ -162,7 +168,18 @@
 <div id="toast"></div>
 <input type="file" id="fileInput" accept=".json,application/json" hidden>
 
-<script src="src/js/zettel.js?v=8"></script>
+</section>
+
+<div class="zt-divider" id="splitDivider" role="separator" aria-orientation="vertical" aria-label="拖动调整阅读面板宽度，双击复位" aria-valuemin="24" aria-valuemax="76" aria-valuenow="46" tabindex="0">
+  <span class="zt-grip" aria-hidden="true"></span>
+</div>
+
+<section class="zt-pane zt-pane-reader" id="readerPane" aria-label="阅读">
+  <iframe id="readerFrame" title="阅读" data-src="index.html?embed=1"></iframe>
+</section>
+</div>
+
+<script src="src/js/zettel.js?v=9"></script>
 <script>
 /* 直接从书签/桌面图标打开本页时也注册一次，保证离线可用 */
 if ('serviceWorker' in navigator) {

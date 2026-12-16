@@ -15,6 +15,8 @@ let searchQuery = '';
 let catNames = [];
 let animEnabled = true;
 let db = null;
+const IS_EMBED = document.documentElement.classList.contains('embed');
+let embedCanvasIds = new Set();
 
 const HTML_ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function escHtml(s) {
@@ -347,6 +349,8 @@ function render() {
 
   updateFavBtn();
   syncSheet();
+  syncReadingToHost();
+  updateEmbedAddBtn();
 }
 
 function renderEntry(entry) {
@@ -435,6 +439,8 @@ function flipTo(next, delta) {
   renderEntry(currentFiltered[currentIndex]);
   updateFavBtn();
   syncSheet();
+  syncReadingToHost();
+  updateEmbedAddBtn();
   $('cardView').scrollTop = 0;
 
   /* delta > 0（下一条）时旧页向左退场，新页从右侧进 */
@@ -527,6 +533,77 @@ function showToast(msg) {
   el._timer = setTimeout(() => el.classList.remove('show'), 2000);
 }
 
+/* ================= 嵌入阅读窗（zettel 右侧的 iframe） =================
+   用 postMessage 和宿主页联通：阅读页翻到哪条 → 告诉画布高亮；
+   画布选中卡片 → 让阅读页翻到那一条；阅读页「放到画布」→ 让画布添加卡片。 */
+function postToHost(msg) {
+  if (!IS_EMBED || window.parent === window) return;
+  const origin = location.origin === 'null' ? '*' : location.origin;
+  try {
+    window.parent.postMessage(Object.assign({ source: 'shuqingbu-reader' }, msg), origin);
+  } catch (err) { /* 忽略 */ }
+}
+
+function syncReadingToHost() {
+  if (!IS_EMBED) return;
+  const entry = currentFiltered[currentIndex];
+  postToHost({ type: 'entry', entryId: entry ? entry.id : null });
+}
+
+function updateEmbedAddBtn() {
+  if (!IS_EMBED) return;
+  const btn = $('embedAddBtn');
+  if (!btn) return;
+  const entry = currentFiltered[currentIndex];
+  const on = !!(entry && embedCanvasIds.has(entry.id));
+  const label = $('embedAddLabel');
+  if (label) label.textContent = on ? '已在画布' : '放到画布';
+  btn.classList.toggle('on', on);
+  btn.disabled = !entry;
+  btn.title = !entry
+    ? '当前没有条目'
+    : (on ? '已在画布上，点击定位到卡片' : '把当前条目放到左侧画布');
+}
+
+/* 让阅读窗立刻显示指定条目（从画布点了某张卡） */
+function showEntryFromCard(entryId) {
+  if (!isFinite(entryId)) return false;
+  const cur = currentFiltered[currentIndex];
+  if (cur && cur.id === entryId && !isListView) {
+    syncReadingToHost();
+    return true;
+  }
+  const ok = jumpTo(entryId);
+  if (!ok) {
+    postToHost({ type: 'entry-missing', entryId: entryId });
+    return false;
+  }
+  if (isListView) {
+    isListView = false;
+    autoListed = false;
+    render();
+  }
+  const input = $('searchInput');
+  if (input && !searchQuery.trim() && input.value) input.value = '';
+  syncReadingToHost();
+  saveReadingPosition();
+  return true;
+}
+
+function onHostMessage(e) {
+  if (!IS_EMBED || e.source !== window.parent) return;
+  if (e.origin !== location.origin && e.origin !== 'null') return;
+  const d = e.data;
+  if (!d || typeof d !== 'object' || d.source !== 'shuqingbu-zettel') return;
+  if (d.type === 'canvas' && Array.isArray(d.entryIds)) {
+    embedCanvasIds = new Set(d.entryIds.map(Number));
+    updateEmbedAddBtn();
+  } else if (d.type === 'show-entry') {
+    showEntryFromCard(Number(d.entryId));
+  }
+}
+
+
 /* ================= 抽屉 ================= */
 function openSheet() {
   const grid = $('catGrid');
@@ -595,8 +672,16 @@ function bindEvents() {
   };
 
   $('catPageRow').onclick = () => { window.location.href = 'categories.html'; };
-  $('zettelRow').onclick = () => { window.location.href = 'zettel.html'; };
+  $('zettelRow').onclick = () => {
+    const cur = currentFiltered[currentIndex];
+    window.location.href = 'zettel.html' + (cur ? '?entry=' + cur.id + '&reader=1' : '');
+  };
   $('sentimentRow').onclick = () => { window.location.href = 'sentiment.html'; };
+  const embedAddBtn = $('embedAddBtn');
+  if (embedAddBtn) embedAddBtn.onclick = () => {
+    const entry = currentFiltered[currentIndex];
+    if (entry) postToHost({ type: 'add-card', entryId: entry.id });
+  };
   $('exportItem').onclick = async () => { await exportFavorites(); closeSheet(); };
   $('importItem').onclick = async () => { await importFavorites(); closeSheet(); };
   $('clearPositionItem').onclick = () => {
@@ -692,10 +777,16 @@ function bindEvents() {
   card.addEventListener('touchcancel', (e) => endTouch(e, true), { passive: true });
 
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     if (e.key === 'ArrowLeft') step(-1);
     if (e.key === 'ArrowRight') step(1);
-    if (e.key === ' ') { e.preventDefault(); randomEntry(); }
+    if (e.key === ' ') {
+      /* 焦点在按钮/链接上时，空格交给它自己（激活按钮），不抢去随机 */
+      if (e.target && e.target.closest && e.target.closest('button, a, [role="button"]')) return;
+      e.preventDefault();
+      randomEntry();
+    }
     if (e.key === 'f' || e.key === 'F') $('favBtn').click();
     if (e.key === '/') { e.preventDefault(); input.focus(); }
     if (e.key === 'Escape') closeSheet();
@@ -721,9 +812,9 @@ async function init() {
     initFont();
     buildCatGrid();
 
-    /* 从分类页返回 */
+    /* 从分类页返回（嵌入在卡片整理页时，不抢主阅读页的这组跳转上下文） */
     let fromCategories = false;
-    const selectedCat = localStorage.getItem('selected-category');
+    const selectedCat = IS_EMBED ? null : localStorage.getItem('selected-category');
     if (selectedCat !== null) {
       localStorage.removeItem('selected-category');
       fromCategories = true;
@@ -734,10 +825,15 @@ async function init() {
 
     applyFilters();
 
-    /* 从情感词典跳入：定位到指定条目 */
-    const focusId = parseInt(localStorage.getItem('focus-entry') || '', 10);
+    /* ?entry= 是从卡片整理页的阅读窗带过来的当前条目，优先级最高；
+       其次是情感词典的 focus-entry；再次才是上次的阅读位置 */
+    const queryEntry = parseInt(new URLSearchParams(location.search).get('entry') || '', 10);
+    const jumpedByQuery = isFinite(queryEntry) && entries.some(e => e.id === queryEntry) && jumpTo(queryEntry);
+    const focusId = IS_EMBED ? NaN : parseInt(localStorage.getItem('focus-entry') || '', 10);
     const position = keepReadingPosition ? loadReadingPosition() : null;
-    if (focusId && jumpTo(focusId)) {
+    if (jumpedByQuery) {
+      /* 已定位到 ?entry= 指定的条目 */
+    } else if (focusId && jumpTo(focusId)) {
       localStorage.removeItem('focus-entry');
     } else if (position && position.entryId) {
       if (!fromCategories && position.category) {
@@ -765,14 +861,22 @@ async function init() {
     initTheme();
     bindEvents();
     syncSheet();
+    if (IS_EMBED) window.addEventListener('message', onHostMessage);
+    updateEmbedAddBtn();
 
     /* 兜底：万一没渲染出来 */
     if (currentFiltered.length && !$('entryContent').textContent.trim() && !isListView) {
       randomEntry();
     }
 
-    if (window.location.search.includes('_=')) {
-      window.history.replaceState({}, '', window.location.pathname);
+    if (IS_EMBED) postToHost({ type: 'ready' });
+
+    if (window.location.search.includes('_=') || (!IS_EMBED && jumpedByQuery)) {
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('_');
+      /* 独立阅读页的 ?entry= 是深链：用一次就收掉，之后刷新交给「保持阅读位置」 */
+      if (!IS_EMBED && jumpedByQuery) clean.searchParams.delete('entry');
+      window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
     }
   } catch (error) {
     console.error('初始化失败:', error);
@@ -781,6 +885,23 @@ async function init() {
 }
 
 init();
+
+/* 另一个窗口（卡片整理页）改了主题 / 字体时，阅读窗跟着变 */
+window.addEventListener('storage', (e) => {
+  if (e.key === 'theme' || e.key === null) {
+    const isLight = localStorage.getItem('theme') === 'light';
+    document.documentElement.classList.toggle('light', isLight);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = isLight ? '#ffffff' : '#0d0d0d';
+    updateThemeUI();
+  }
+  if (e.key === 'shuqingbu-font' || e.key === null) {
+    const saved = localStorage.getItem('shuqingbu-font');
+    currentFont = ['sans', 'serif', 'kai', 'system'].includes(saved) ? saved : 'sans';
+    applyFontClass();
+    updateFontUI();
+  }
+});
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { scope: '.' });

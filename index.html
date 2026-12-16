@@ -10,6 +10,7 @@
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
 <script>
 (function() {
+  if (location.search.indexOf('embed=1') !== -1 || window.self !== window.top) document.documentElement.classList.add('embed');
   const savedTheme = localStorage.getItem('theme');
   if (savedTheme === 'light') {
     document.documentElement.classList.add('light');
@@ -53,7 +54,7 @@
 </script>
 <link rel="stylesheet" href="src/css/fonts.css?v=1">
 <link rel="stylesheet" href="src/css/icons.css?v=1">
-<link rel="stylesheet" href="src/css/style.css?v=14">
+<link rel="stylesheet" href="src/css/style.css?v=15">
 </head>
 <body>
 
@@ -89,6 +90,7 @@
   </symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.8 4.2a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 0 1 0-13.2ZM15.8 15.8 20.5 20.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.2 6.2l11.6 11.6M17.8 6.2 6.2 17.8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24">
     <path d="M3.8 5.2A1.6 1.6 0 0 1 5.4 3.6h5.2v16.8H5.4a1.6 1.6 0 0 1-1.6-1.6V5.2Z"/>
     <path d="M20.2 5.2a1.6 1.6 0 0 0-1.6-1.6h-5.2v16.8h5.2a1.6 1.6 0 0 0 1.6-1.6V5.2Z"/>
@@ -117,6 +119,9 @@
     <svg class="ico search-ico" aria-hidden="true"><use href="#i-search"/></svg>
   </div>
   <div class="top-actions">
+    <button id="embedAddBtn" class="sbtn embed-only" type="button" title="把当前条目放到左侧画布">
+      <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span id="embedAddLabel">放到画布</span>
+    </button>
     <button id="filterBtn" class="sbtn">
       <svg class="ico" aria-hidden="true"><use href="#i-filter"/></svg><span>筛选</span>
     </button>
@@ -283,6 +288,6 @@
   </div>
 </div>
 
-<script src="src/js/app.js?v=15"></script>
+<script src="src/js/app.js?v=16"></script>
 </body>
 </html>

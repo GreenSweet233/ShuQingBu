@@ -168,6 +168,368 @@
     toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 2200);
   }
 
+  /* ================= 双窗：左卡片整理 / 右阅读 =================
+     阅读窗是 index.html?embed=1 的 iframe，两边用 postMessage 联通：
+       · 选中画布卡片 → 让阅读窗翻到这张卡的条目
+       · 阅读窗翻页 / 随机 / 列表点选 → 画布上对应的卡标成「在读」
+       · 阅读窗的「放到画布」→ 把当前条目加到卡片窗
+     开关与分隔比例记在 localStorage；卡片窗的浮层都关在左窗里。 */
+  const SPLIT_KEY = 'shuqingbu-split-v1';
+  const SPLIT_DEFAULT_RATIO = 0.46;
+  const WIDE_MQ = '(min-width: 760px), (min-width: 600px) and (orientation: landscape)';
+  const wideMq = window.matchMedia ? window.matchMedia(WIDE_MQ) : null;
+
+  const splitEl = document.getElementById('ztSplit');
+  const cardsPane = document.getElementById('cardsPane');
+  const readerFrame = document.getElementById('readerFrame');
+  const readerToggle = document.getElementById('readerToggle');
+  const readerToggleLabel = document.getElementById('readerToggleLabel');
+  const splitDivider = document.getElementById('splitDivider');
+
+  let splitState = { open: true, ratio: SPLIT_DEFAULT_RATIO };
+  let readerReady = false;
+  let pendingShowEntry = null;
+  let currentReadingId = null;
+  let dividerDrag = null;
+  let splitResizeRaf = 0;
+  let lastCardGestureAt = 0;
+
+  function isWideSplit() {
+    return wideMq ? wideMq.matches : window.innerWidth >= 760;
+  }
+
+  function loadSplitState() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SPLIT_KEY) || 'null'); } catch (err) { raw = null; }
+    if (raw && typeof raw === 'object') {
+      if (typeof raw.open === 'boolean') splitState.open = raw.open;
+      if (isFinite(Number(raw.ratio))) splitState.ratio = Number(raw.ratio);
+    }
+    splitState.ratio = clamp(splitState.ratio, 0.2, 0.8);
+  }
+
+  function saveSplitState() {
+    try { localStorage.setItem(SPLIT_KEY, JSON.stringify(splitState)); } catch (err) { /* 忽略 */ }
+  }
+
+  /* 当前视口与方向下允许的阅读窗占比。分隔条固定 24px，与 CSS 保持一致。 */
+  function splitLimits() {
+    const r = splitEl.getBoundingClientRect();
+    const wide = isWideSplit();
+    const total = wide ? r.width : r.height;
+    const divider = 24;
+    /* 比例是相对整条主轴（含分隔条）的：阅读窗 flex-basis 的百分比就是这样解析的 */
+    /* 非宽屏要给两个窗各自的页头 / 底栏留出 chrome（阅读 126px、卡片 119px），
+       不然拖到极限会只剩一个编号或一条工具条。 */
+    const minReader = wide ? 300 : 280;
+    const minCards = wide ? 340 : 320;
+    let lo = Math.max(0.2, Math.min(minReader / total, 0.65));
+    let hi = Math.min(0.8, Math.max(1 - (minCards + divider) / total, 0.35));
+    if (hi < lo) { const mid = (lo + hi) / 2; lo = mid - 0.02; hi = mid + 0.02; }
+    return { lo: lo, hi: hi, wide: wide, total: total };
+  }
+
+  function currentRatio() {
+    const lim = splitLimits();
+    return clamp(splitState.ratio, lim.lo, lim.hi);
+  }
+
+  function refreshCompact() {
+    if (!cardsPane) return;
+    cardsPane.classList.toggle('zt-compact', cardsPane.clientWidth < 520 || window.innerWidth <= 480);
+  }
+
+  function renderSplitUI() {
+    if (!splitEl) return;
+    const wide = isWideSplit();
+    const ratio = currentRatio();
+    const lim = splitLimits();
+    splitEl.style.setProperty('--zt-reader-ratio', (ratio * 100).toFixed(2) + '%');
+    document.body.classList.toggle('reader-collapsed', !splitState.open);
+    document.documentElement.dataset.reader = splitState.open ? 'open' : 'closed';
+    readerToggle.setAttribute('aria-expanded', splitState.open ? 'true' : 'false');
+    readerToggleLabel.textContent = splitState.open ? '收起阅读' : '展开阅读';
+    readerToggle.title = splitState.open ? '收起阅读面板，只留卡片' : '展开阅读面板，一边读一边整理';
+    splitDivider.setAttribute('aria-orientation', wide ? 'vertical' : 'horizontal');
+    splitDivider.setAttribute('aria-label', wide ? '拖动调整阅读面板宽度，双击复位' : '拖动调整阅读面板高度，双击复位');
+    splitDivider.setAttribute('aria-valuemin', String(Math.round(lim.lo * 100)));
+    splitDivider.setAttribute('aria-valuemax', String(Math.round(lim.hi * 100)));
+    splitDivider.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+    const emptyNote = document.getElementById('ztEmptyNote');
+    if (emptyNote) {
+      emptyNote.textContent = splitState.open
+        ? ((wide ? '在右边' : '在下方') + '读到喜欢的句子，点「放到画布」就会出现在这里；也可以点下方「添加卡片」挑几张，拖一拖，再连起来')
+        : '点右上角「展开阅读」可以一边读一边整理；也可以点下方「添加卡片」挑几张，拖一拖，再连起来';
+    }
+    refreshCompact();
+  }
+
+  function postToReader(msg) {
+    if (!readerFrame || !readerFrame.contentWindow) return;
+    const origin = location.origin === 'null' ? '*' : location.origin;
+    try {
+      readerFrame.contentWindow.postMessage(Object.assign({ source: 'shuqingbu-zettel' }, msg), origin);
+    } catch (err) { /* 忽略 */ }
+  }
+
+  function sendCanvasState() {
+    if (!readerReady) return;
+    postToReader({ type: 'canvas', entryIds: state.cards.map(c => c.entryId) });
+  }
+
+  function flushPendingShow() {
+    if (!readerReady || !splitState.open || pendingShowEntry === null) return;
+    const id = pendingShowEntry;
+    /* 等阅读窗回一条 entry 再清 pending，避免它初始化时的旧条目把高亮带回去 */
+    postToReader({ type: 'show-entry', entryId: id });
+  }
+
+  function showEntryInReader(entryId) {
+    if (entryId === null || entryId === undefined) return;
+    currentReadingId = entryId;
+    pendingShowEntry = entryId;
+    refreshReadingHighlight();
+    flushPendingShow();
+  }
+
+  function refreshReadingHighlight() {
+    const target = splitState.open ? currentReadingId : null;
+    cardViews.forEach((v, cid) => {
+      const card = cardById(cid);
+      v.el.classList.toggle('reading', !!target && !!card && card.entryId === target);
+    });
+  }
+
+  function handleReaderAddCard(entryId) {
+    const entry = entryMap.get(entryId);
+    if (!entry) return;
+    const existing = state.cards.find(c => c.entryId === entryId);
+    if (existing) {
+      focusCard(existing);
+      showToast('这张卡已经在画布上了');
+      return;
+    }
+    const card = addCardForEntry(entry);
+    if (card) {
+      focusCard(card);
+      showToast('已放到画布');
+    }
+  }
+
+  function syncEntryUrl(entryId) {
+    try {
+      const url = new URL(location.href);
+      if (entryId === null || entryId === undefined || !isFinite(Number(entryId))) url.searchParams.delete('entry');
+      else url.searchParams.set('entry', String(entryId));
+      url.searchParams.delete('reader');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch (err) { /* 忽略 */ }
+  }
+
+  /* 阅读窗翻到卡片对应条目时，如果那张卡不在画布可视区里，平移过去（不改缩放、不抢选中） */
+  function bringCardIntoView(card) {
+    if (!card || pointers.size > 0 || dividerDrag || document.body.classList.contains('zt-resizing')) return;
+    const r = canvas.getBoundingClientRect();
+    const v = state.view;
+    const sx = card.x * v.k + v.x;
+    const sy = card.y * v.k + v.y;
+    const ex = (card.x + card.w) * v.k + v.x;
+    const ey = (card.y + card.h) * v.k + v.y;
+    const visible = ex > 40 && sx < r.width - 40 && ey > 40 && sy < r.height - 40;
+    if (visible) return;
+    v.x = r.width / 2 - (card.x + card.w / 2) * v.k;
+    v.y = r.height / 2 - (card.y + card.h / 2) * v.k;
+    applyView();
+    scheduleSave();
+  }
+
+  function applyReadingEntry(id) {
+    currentReadingId = id;
+    refreshReadingHighlight();
+    syncEntryUrl(id);
+    if (splitState.open && id !== null) {
+      const card = state.cards.find(c => c.entryId === id);
+      if (card) bringCardIntoView(card);
+    }
+  }
+
+  function onReaderMessage(e) {
+    if (!readerFrame || e.source !== readerFrame.contentWindow) return;
+    if (e.origin !== location.origin && e.origin !== 'null') return;
+    const d = e.data;
+    if (!d || typeof d !== 'object' || d.source !== 'shuqingbu-reader') return;
+
+    if (d.type === 'ready') {
+      readerReady = true;
+      sendCanvasState();
+      flushPendingShow();
+      return;
+    }
+    if (d.type === 'entry') {
+      const id = (typeof d.entryId === 'number' && isFinite(d.entryId)) ? d.entryId : null;
+      if (pendingShowEntry !== null) {
+        if (pendingShowEntry === id) {
+          pendingShowEntry = null;
+          applyReadingEntry(id);
+        }
+        return;
+      }
+      applyReadingEntry(id);
+      return;
+    }
+    if (d.type === 'entry-missing') {
+      if (pendingShowEntry === Number(d.entryId)) pendingShowEntry = null;
+      showToast('没找到对应的条目');
+      return;
+    }
+    if (d.type === 'add-card') {
+      handleReaderAddCard(Number(d.entryId));
+    }
+  }
+
+  /* ---------- 分隔条：拖拽改比例、双击复位、方向键微调 ---------- */
+  function onDividerDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    const wide = isWideSplit();
+    dividerDrag = { pointerId: e.pointerId, wide: wide };
+    document.body.classList.add('zt-resizing', wide ? 'zt-resizing-x' : 'zt-resizing-y');
+    try { splitDivider.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+  }
+
+  function onDividerMove(e) {
+    if (!dividerDrag || e.pointerId !== dividerDrag.pointerId) return;
+    const r = splitEl.getBoundingClientRect();
+    let ratio;
+    if (dividerDrag.wide) {
+      ratio = 1 - (e.clientX - r.left + 12) / Math.max(r.width, 1);
+    } else {
+      ratio = 1 - (e.clientY - r.top + 12) / Math.max(r.height, 1);
+    }
+    splitState.ratio = ratio;
+    renderSplitUI();
+  }
+
+  function onDividerUp(e) {
+    if (!dividerDrag || (e.pointerId !== undefined && e.pointerId !== dividerDrag.pointerId)) return;
+    const d = dividerDrag;
+    dividerDrag = null;
+    document.body.classList.remove('zt-resizing', 'zt-resizing-x', 'zt-resizing-y');
+    try { splitDivider.releasePointerCapture(d.pointerId); } catch (err) { /* 忽略 */ }
+    splitState.ratio = currentRatio();
+    renderSplitUI();
+    saveSplitState();
+  }
+
+  function onDividerKey(e) {
+    const wide = isWideSplit();
+    let delta = 0;
+    if (wide) {
+      if (e.key === 'ArrowLeft') delta = 0.02;
+      else if (e.key === 'ArrowRight') delta = -0.02;
+    } else {
+      if (e.key === 'ArrowUp') delta = 0.02;
+      else if (e.key === 'ArrowDown') delta = -0.02;
+    }
+    if (!delta) return;
+    e.preventDefault();
+    const lim = splitLimits();
+    splitState.ratio = clamp(currentRatio() + delta, lim.lo, lim.hi);
+    renderSplitUI();
+    saveSplitState();
+  }
+
+  function onViewportResize() {
+    if (dividerDrag) return;
+    if (splitResizeRaf) return;
+    splitResizeRaf = requestAnimationFrame(() => {
+      splitResizeRaf = 0;
+      renderSplitUI();
+    });
+  }
+
+  /* ---------- 主题 / 字体跨窗同步（另一个文档改 localStorage 时触发 storage） ---------- */
+  function syncThemeFromStorage() {
+    const isLight = localStorage.getItem('theme') === 'light';
+    document.documentElement.classList.toggle('light', isLight);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = isLight ? '#ffffff' : '#0d0d0d';
+    updateThemeUI();
+  }
+
+  function syncFontFromStorage() {
+    const saved = localStorage.getItem('shuqingbu-font');
+    currentFont = saved in FONT_LABEL ? saved : 'sans';
+    applyFontClass();
+    updateFontUI();
+    refitAutoCards();
+  }
+
+  function onStorage(e) {
+    if (e.key === 'theme' || e.key === null) syncThemeFromStorage();
+    if (e.key === 'shuqingbu-font' || e.key === null) syncFontFromStorage();
+  }
+
+  function initSplit() {
+    loadSplitState();
+    const params = new URLSearchParams(window.location.search);
+    const entryParam = parseInt(params.get('entry') || '', 10);
+    const validEntry = (isFinite(entryParam) && entryMap.has(entryParam)) ? entryParam : null;
+    /* 从阅读页点「卡片整理」进来时带 ?entry=…&reader=1：展开阅读并显示正在读的那条。
+       普通刷新只带 ?entry=（同步自当前阅读条），仍尊重上次收起 / 展开的选择。 */
+    if (validEntry !== null && params.get('reader') === '1') {
+      splitState.open = true;
+      saveSplitState();
+    }
+    bindSplitUI();
+    renderSplitUI();
+    readerFrame.src = 'index.html?embed=1' + (validEntry !== null ? '&entry=' + validEntry : '');
+    syncEntryUrl(validEntry);
+  }
+
+  function bindSplitUI() {
+    window.addEventListener('message', onReaderMessage);
+
+    readerToggle.addEventListener('click', () => {
+      splitState.open = !splitState.open;
+      saveSplitState();
+      renderSplitUI();
+      refreshReadingHighlight();
+      if (splitState.open) {
+        if (pendingShowEntry !== null) {
+          flushPendingShow();
+        } else if (currentReadingId !== null) {
+          const card = state.cards.find(c => c.entryId === currentReadingId);
+          if (card) bringCardIntoView(card);
+        }
+      }
+    });
+
+    splitDivider.addEventListener('pointerdown', onDividerDown);
+    splitDivider.addEventListener('pointermove', onDividerMove);
+    splitDivider.addEventListener('pointerup', onDividerUp);
+    splitDivider.addEventListener('pointercancel', onDividerUp);
+    splitDivider.addEventListener('lostpointercapture', onDividerUp);
+    splitDivider.addEventListener('dblclick', () => {
+      splitState.ratio = SPLIT_DEFAULT_RATIO;
+      renderSplitUI();
+      saveSplitState();
+    });
+    splitDivider.addEventListener('keydown', onDividerKey);
+
+    window.addEventListener('resize', onViewportResize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
+    if (wideMq) {
+      if (wideMq.addEventListener) wideMq.addEventListener('change', onViewportResize);
+      else if (wideMq.addListener) wideMq.addListener(onViewportResize);
+    }
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('blur', () => {
+      if (dividerDrag) onDividerUp({ pointerId: dividerDrag.pointerId });
+    });
+  }
+
+
   /* ================= 撤销 =================
      每次会改变卡片/连线结构的操作前先存一份快照（只存 cards + links），
      撤销时整体换回去并重建。视图不动；如果恢复后一张卡都看不见就自动复位。 */
@@ -483,6 +845,7 @@
     });
     updateStats();
     updateEmpty();
+    refreshReadingHighlight();
   }
 
   function renderAll() {
@@ -496,6 +859,8 @@
     refreshLinks();
     updateLinkBar();
     scheduleSave();
+    refreshReadingHighlight();
+    sendCanvasState();
   }
 
   function updateStats() {
@@ -563,13 +928,22 @@
       const y = cy - h / 2 + Math.sin(ang) * rad;
       if (free(x, y)) return { x: Math.round(x), y: Math.round(y) };
     }
-    /* 可视区实在放不下（比如放大到 2.5 倍、屏幕只有 144 个世界像素宽）：
-       逐张错开一点，至少保持在世界范围内。 */
+    /* 可视区实在放不下整张卡（分屏后画布变矮，高卡片永远塞不进完整可视区）：
+       兜底也保证水平方向整张可见、顶部贴住可视区上沿，至少看得到编号和关闭键；
+       底部看不全的部分由用户平移画布继续读，而不是把卡片推到屏外。 */
     const step = (state.cards.length % 6) * 26;
-    return {
-      x: clamp(Math.round(cx - w / 2 + step), 8, WORLD - w - 8),
-      y: clamp(Math.round(cy - h / 2 + step), 8, WORLD - h - 8)
-    };
+    const xLo = clamp(Math.ceil(left), 8, WORLD - w - 8);
+    const xHi = clamp(Math.floor(right - w), xLo, WORLD - w - 8);
+    const x = clamp(Math.round(cx - w / 2 + step), xLo, xHi);
+    let y;
+    if (h <= bottom - top) {
+      const yLo = clamp(Math.ceil(top), 8, WORLD - h - 8);
+      const yHi = clamp(Math.floor(bottom - h), yLo, WORLD - h - 8);
+      y = clamp(Math.round(cy - h / 2 + step), yLo, yHi);
+    } else {
+      y = clamp(Math.ceil(top), 8, WORLD - h - 8);
+    }
+    return { x: x, y: y };
   }
 
   function addCardForEntry(entry) {
@@ -609,10 +983,13 @@
 
     state.cards.push(card);
     selectCard(card.id);
+    showEntryInReader(entry.id);
     refreshLinks();
     updateStats();
     updateEmpty();
     scheduleSave();
+    sendCanvasState();
+    if (isPickerOpen()) renderPicker(false);
     if (!localStorage.getItem(HINT_KEY)) {
       localStorage.setItem(HINT_KEY, '1');
       showToast('卡片边缘的小圆点拖到另一张卡，就能连线');
@@ -637,6 +1014,8 @@
     updateStats();
     updateEmpty();
     scheduleSave();
+    refreshReadingHighlight();
+    sendCanvasState();
     if (isPickerOpen()) renderPicker(false);
     if (hadLink) showToast('卡片已关闭，相关连线一并移除');
   }
@@ -869,6 +1248,7 @@
     }, () => {
       el.classList.remove('dragging');
       if (!moved) return;
+      lastCardGestureAt = Date.now();
       card.x = Math.round(card.x);
       card.y = Math.round(card.y);
       el.style.left = card.x + 'px';
@@ -897,6 +1277,7 @@
       scheduleLinks();
     }, () => {
       if (!moved) return;
+      lastCardGestureAt = Date.now();
       card.auto = false;
       scheduleLinks();
       scheduleSave();
@@ -945,6 +1326,7 @@
       }
     }, () => {
       preview.remove();
+      lastCardGestureAt = Date.now();
       if (target) {
         const tl = cardElOf(target);
         if (tl) tl.classList.remove('drop');
@@ -968,6 +1350,8 @@
       e.preventDefault();
       e.stopPropagation();
       toggleNote(card, cardEl);
+      const noteEntry = entryMap.get(card.entryId);
+      if (noteEntry) showEntryInReader(noteEntry.id);
       return;
     }
     if (e.target.closest('.zc-note')) {
@@ -996,6 +1380,19 @@
       e.preventDefault();
       startMove(e, card, cardEl);
     }
+  });
+
+  /* 轻点卡片（不是拖、拉、连线）才把阅读窗翻到这张卡的条目；
+     拖动整理卡片不会打断正在读的那一条。 */
+  world.addEventListener('click', e => {
+    if (Date.now() - lastCardGestureAt < 400) return;
+    const cardEl = e.target.closest ? e.target.closest('.zc') : null;
+    if (!cardEl) return;
+    if (e.target.closest('.zc-close') || e.target.closest('.zc-grip') || e.target.closest('.zc-port')) return;
+    const card = cardById(cardEl.dataset.id);
+    if (!card) return;
+    const entry = entryMap.get(card.entryId);
+    if (entry) showEntryInReader(entry.id);
   });
 
   /* 卡片正文撑满后，字体会异步加载，字体就绪后再校正一次自动高度 */
@@ -1298,6 +1695,8 @@
     if (existing) {
       /* 已在画布：关掉抽屉直接跳过去，否则抽屉会挡住刚定位到的卡 */
       closePicker();
+      selectCard(existing.id);
+      showEntryInReader(existing.entryId);
       focusCard(existing);
       showToast('已定位到画布上的这张卡');
       return;
@@ -1469,7 +1868,8 @@
 
   function bindUI() {
     document.getElementById('backBtn').onclick = () => {
-      window.location.href = 'index.html';
+      const id = currentReadingId;
+      window.location.href = 'index.html' + (id ? '?entry=' + id : '');
     };
 
     document.getElementById('addBtn').onclick = openPicker;
@@ -1580,6 +1980,7 @@
     }
     entryMap = new Map(entries.map(e => [e.id, e]));
     buildPickerOptions();
+    initSplit();
     initAppearance();
     updateUndoBtn();
 
